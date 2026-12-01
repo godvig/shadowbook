@@ -12,6 +12,7 @@ import { isLibraryOAuthReturn, isOAuthReturn } from './live/lichessAuth';
 import { MATCH_PAGES, MATCH_PATH, isMatchPath, matchLang } from './live/routes';
 import { countEvent, countView } from './lib/counter';
 import { isLibraryHash } from './rep/route';
+import { reviewIdFrom } from './live/review';
 
 // The Library (and its opening names) loads only when opened, so Spar and Match do not carry it.
 const Library = lazy(() => import('./views/Library').then((m) => ({ default: m.Library })));
@@ -28,7 +29,7 @@ type View =
 function viewFromLocation(): View {
   if (location.hash === '#privacy') return { name: 'privacy' };
   if (isLibraryHash(location.hash) || isLibraryOAuthReturn()) return { name: 'library' };
-  if (isMatchPath(location.pathname) || location.hash === '#match' || isOAuthReturn()) return { name: 'match' };
+  if (isMatchPath(location.pathname) || location.hash === '#match' || reviewIdFrom(location.hash) !== null || isOAuthReturn()) return { name: 'match' };
   return { name: 'home' };
 }
 
@@ -54,6 +55,9 @@ export default function App() {
     // Old links (and the OAuth return) used /#match: move them to the real address.
     if (!isMatchPath(location.pathname) && (location.hash === '#match' || isOAuthReturn())) {
       history.replaceState(null, '', `${MATCH_PATH}${location.search}`);
+    } else if (!isMatchPath(location.pathname) && reviewIdFrom(location.hash) !== null) {
+      // A game review link without the match path (/#game/6) lands on the same review page.
+      history.replaceState(null, '', `${MATCH_PATH}${location.hash}`);
     }
     // Back and Forward inside the Library are handled by the Library itself, without loading it again.
     const onPop = () => setViewRaw((v) => (v.name === 'library' && isLibraryHash(location.hash) ? v : viewFromLocation()));
