@@ -1248,7 +1248,10 @@ function StatsSection({ games, tally, me }: { games: LiveGame[]; tally: Record<n
       note: `after ${st.played} ${st.played === 1 ? 'game' : 'games'}`,
     },
     // Every finished game counts; a game without a clear crowd call (a tie, or a single call) is not "right".
-    { label: 'Crowd was right', value: `${st.crowdRight} of ${st.played}`, note: `games where the most picked call came true${unclearNote}` },
+    // While no finished game has a clear crowd call, "0 of 6" would read as a miss, so show a dash instead.
+    st.unclearCalls === st.played
+      ? { label: 'Crowd was right', value: '–', note: `no clear crowd call yet · ${st.played} ${st.played === 1 ? 'game' : 'games'} played` }
+      : { label: 'Crowd was right', value: `${st.crowdRight} of ${st.played}`, note: `games where the most picked call came true${unclearNote}` },
     { label: 'Average length', value: st.avgMoves ? `${st.avgMoves} moves` : '–', note: `over ${st.played} ${st.played === 1 ? 'game' : 'games'}` },
     me && st.me
       ? { label: 'Your record', value: `${st.me.correct} of ${st.me.calls}`, note: `${st.me.points} ${st.me.points === 1 ? 'point' : 'points'} so far` }
