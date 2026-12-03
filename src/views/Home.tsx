@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Board } from '../components/Board';
 import { demoOpponent, makeOpponent, scout, type Opponent } from '../lib/opponent';
 import { gamesFromPgn, mostFrequentPlayer, SourceError } from '../lib/sources';
-import { recentPlayers } from '../lib/storage';
+import { recentPlayers, useIdentity } from '../lib/storage';
 import type { Site } from '../lib/types';
 
 const HERO_FEN = 'rnbqkbnr/pp3ppp/4p3/2pp4/4PP2/2N5/PPPP2PP/R1BQKBNR w KQkq - 0 4';
@@ -16,6 +16,8 @@ export function Home({ onScouted }: { onScouted: (o: Opponent) => void }) {
   const [recent, setRecent] = useState<{ site: Site; username: string }[]>([]);
   const file = useRef<HTMLInputElement>(null);
   const abort = useRef<AbortController | null>(null);
+  // Your own username, if you told the Library once. The scout form below is for opponents and is never filled in.
+  const you = useIdentity();
 
   useEffect(() => {
     recentPlayers().then(setRecent);
@@ -100,6 +102,14 @@ export function Home({ onScouted }: { onScouted: (o: Opponent) => void }) {
               <input ref={file} type="file" accept=".pgn,text/plain" hidden onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
             </div>
           </form>
+          {you && (
+            <div className="row small" style={{ marginTop: 14 }}>
+              <button className="btn small" disabled={busy} onClick={() => run(you.site === 'chesscom' ? 'chess.com' : 'lichess', you.username)}>
+                Spar against yourself
+              </button>
+              <span className="muted">The bot opens as {you.username} does.</span>
+            </div>
+          )}
           {recent.length > 0 && (
             <div className="row small" style={{ marginTop: 14 }}>
               <span className="muted">Recently scouted:</span>

@@ -25,6 +25,7 @@ import { Shelf, type DeckInfo } from '../rep/Shelf';
 import { STARTERS, starterDeck, type Starter } from '../rep/starters';
 import { Train } from '../rep/Train';
 import type { Opponent } from '../lib/opponent';
+import { useIdentity } from '../lib/storage';
 import { isLibraryOAuthReturn } from '../live/lichessAuth';
 import '../rep/rep.css';
 
@@ -58,6 +59,7 @@ function deckFor(decks: Deck[], edges: Edge[], color: Color, line: string[]): De
 
 export function Library({ opponent, start }: { opponent?: Opponent | null; start?: LibraryStart }) {
   const [lib, setLib] = useState<db.Stored | null>(null);
+  const you = useIdentity();
   // Back from the Lichess login for Send to Lichess, the address has no #library yet.
   const [route, setRoute] = useState<LibraryRoute>(() => (isLibraryOAuthReturn() ? { page: 'share' } : parseRoute(location.hash)));
   /** Where the deck view opens, e.g. the position from "add a move" in the Report. */
@@ -334,8 +336,9 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
     return `${deck.name} starts over: ${r.reset.length} move${r.reset.length === 1 ? ' is' : 's are'} new again.`;
   };
 
-  /** The player of the decks built from games most recently, to prefill the games forms. */
+  /** Who fills in the games forms: the saved identity, else the player of the decks built from games most recently. */
   const lastPlayer = (): { site: GamesSite; username: string } | undefined => {
+    if (you) return you;
     const built = lib.decks.flatMap((d) => (d.source.kind === 'games' ? [d.source] : [])).sort((a, b) => b.builtAt.localeCompare(a.builtAt))[0];
     return built && { site: built.site, username: built.username };
   };

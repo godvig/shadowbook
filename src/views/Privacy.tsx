@@ -20,13 +20,14 @@ export function Privacy({ onBack }: { onBack: () => void }) {
         what you post or predict, so the leaderboard and the chat work. You can download or delete all of it yourself, at any time, from the Match tab.
       </p>
       <p>
-        The Library is stored only in this browser, and nothing from it is sent anywhere. A visit to it is counted as /library, never with a deck
+        The Library is stored only in this browser, and nothing from it is sent anywhere. A visit to it is counted as /library, never with an opening
         name. One exception you can switch off: while you train, and for your most repeated moves in Insights, Stockfish's view is looked up in
         Lichess's cloud evaluation, which sends Lichess the position and nothing else. Turn it off under "Training settings" beside the board.
-        Insights and "Build decks from your games" fetch your public games straight from chess.com or Lichess into this browser and keep only
-        their opening moves here. "Send to Lichess" sends the decks you tick to Lichess, as chapters in a study of yours, only when you press Send. It
+        Insights and "Build openings from your games" fetch your public games straight from chess.com or Lichess into this browser and keep only
+        their opening moves here. "Send to Lichess" sends the openings you tick to Lichess, as chapters in a study of yours, only when you press Send. It
         uses its own Lichess login, asked for at that moment, which may read and write your studies; its token stays in this browser until you
-        disconnect.
+        disconnect. If you let it remember your chess.com or Lichess username, that name is kept in this browser (localStorage) only to fill in
+        your own forms; remove it under Library → Settings → You.
       </p>
 
       <h2>Who runs this</h2>

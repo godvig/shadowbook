@@ -60,7 +60,7 @@ back just before you would forget it: soon after a miss, further apart each time
   start learning it.
 - **Import a Lichess study or a PGN** – one opening per chapter, with its notes, move signs and arrows. Importing it
   again adds what is new and never overwrites your own changes.
-- **Eight starter openings** – four for White, four for Black, every move with the idea behind it.
+- **Nine starter openings** – five for White, four for Black, every move with the idea behind it.
 - **A workbench for each opening** – play moves on the board for either side, add signs (`!`, `?!` …), notes and arrows,
   and choose your main move.
 - **Your book vs theirs** – before a game, see where your book meets a scouted opponent's openings and train those

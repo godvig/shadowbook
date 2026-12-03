@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import type { Game, Site } from './types';
 
 /** Fetched games are cached per player in IndexedDB, so re-scouting is instant. */
@@ -61,3 +62,66 @@ export async function recentPlayers(): Promise<Omit<CachedPlayer, 'games'>[]> {
     return [];
   }
 }
+
+/**
+ * Who "you" are: a site and a username, told once and kept only in this browser (localStorage). The forms that ask for
+ * your own games are filled in from it; forms about an opponent never are. This is not the match hub's "Log in with
+ * Lichess" (src/live/lichessAuth.ts) and is never linked to it: that is an OAuth token for posting, this is only a name
+ * typed in to fetch public games.
+ */
+export interface Identity {
+  site: 'chesscom' | 'lichess';
+  username: string;
+}
+
+const IDENTITY_KEY = 'shadowbook.you';
+const IDENTITY_EVENT = 'shadowbook-identity';
+
+function local(): Storage | null {
+  try {
+    return localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function readIdentity(raw: string | null): Identity | null {
+  try {
+    const v = JSON.parse(raw ?? 'null');
+    if ((v?.site === 'chesscom' || v?.site === 'lichess') && typeof v.username === 'string' && v.username.trim()) return { site: v.site, username: v.username.trim() };
+  } catch {
+    // Not ours, or edited by hand: as if nothing were saved.
+  }
+  return null;
+}
+
+export const loadIdentity = (): Identity | null => readIdentity(local()?.getItem(IDENTITY_KEY) ?? null);
+
+/** Saves, or with null removes, the identity. Nothing else is touched. */
+export function saveIdentity(i: Identity | null): void {
+  try {
+    if (i) local()?.setItem(IDENTITY_KEY, JSON.stringify({ site: i.site, username: i.username.trim() }));
+    else local()?.removeItem(IDENTITY_KEY);
+  } catch {
+    // Storage blocked or full: the forms still work, they just are not filled in next time.
+  }
+  window.dispatchEvent(new Event(IDENTITY_EVENT));
+}
+
+let cached: { raw: string | null; value: Identity | null } = { raw: null, value: null };
+const subscribe = (fn: () => void) => {
+  window.addEventListener(IDENTITY_EVENT, fn);
+  window.addEventListener('storage', fn);
+  return () => {
+    window.removeEventListener(IDENTITY_EVENT, fn);
+    window.removeEventListener('storage', fn);
+  };
+};
+const snapshot = () => {
+  const raw = local()?.getItem(IDENTITY_KEY) ?? null;
+  if (raw !== cached.raw) cached = { raw, value: readIdentity(raw) };
+  return cached.value;
+};
+
+/** The identity, kept current when it is saved or removed here or in another tab. */
+export const useIdentity = () => useSyncExternalStore(subscribe, snapshot, () => null);

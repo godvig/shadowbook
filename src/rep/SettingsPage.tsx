@@ -1,7 +1,8 @@
 // Library settings: how much is new each day, how hard the schedule aims, how training runs, and the data itself
-// (reset a deck, backup, restore). Every change is saved at once; the training switches are the same ones that
+// (reset a deck, backup, restore), and who "you" are. Every change is saved at once; the training switches are the same ones that
 // sit beside the board.
 import { useState } from 'react';
+import { saveIdentity, useIdentity, type Identity } from '../lib/storage';
 import { parseBackup } from './model/backup';
 import type { Deck, Settings } from './model/types';
 
@@ -90,6 +91,8 @@ export function SettingsPage(props: {
         </label>
       </section>
 
+      <You />
+
       <section className="card settings-card">
         <h2>Your data</h2>
         <p className="muted small">The library lives in this browser only. A backup holds every opening, your progress and your settings.</p>
@@ -150,5 +153,67 @@ export function SettingsPage(props: {
         )}
       </section>
     </div>
+  );
+}
+
+/** Your chess.com or Lichess username: shown, changed or removed. Removing it deletes nothing else. */
+function You() {
+  const you = useIdentity();
+  const [editing, setEditing] = useState(false);
+  const [site, setSite] = useState<Identity['site']>(you?.site ?? 'chesscom');
+  const [username, setUsername] = useState(you?.username ?? '');
+  const edit = () => {
+    setSite(you?.site ?? 'chesscom');
+    setUsername(you?.username ?? '');
+    setEditing(true);
+  };
+
+  return (
+    <section className="card settings-card">
+      <h2>You</h2>
+      <p className="muted small">Your username fills in the forms that fetch your own games. It is kept only on this device.</p>
+      {editing ? (
+        <form
+          className="row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!username.trim()) return;
+            saveIdentity({ site, username });
+            setEditing(false);
+          }}
+        >
+          <select value={site} onChange={(e) => setSite(e.target.value as Identity['site'])} aria-label="Site">
+            <option value="chesscom">chess.com</option>
+            <option value="lichess">Lichess</option>
+          </select>
+          <input value={username} onChange={(e) => setUsername(e.target.value)} aria-label="Username" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+          <button className="btn" disabled={!username.trim()}>
+            Save
+          </button>
+          <button type="button" className="btn ghost" onClick={() => setEditing(false)}>
+            Cancel
+          </button>
+        </form>
+      ) : you ? (
+        <div className="row">
+          <span>
+            <b>{you.username}</b> <span className="muted">on {you.site === 'chesscom' ? 'chess.com' : 'Lichess'}</span>
+          </span>
+          <button className="btn small" onClick={edit}>
+            Change
+          </button>
+          <button className="btn small ghost" onClick={() => saveIdentity(null)}>
+            Remove
+          </button>
+        </div>
+      ) : (
+        <div className="row">
+          <span className="muted">Not set.</span>
+          <button className="btn small" onClick={edit}>
+            Set your username
+          </button>
+        </div>
+      )}
+    </section>
   );
 }

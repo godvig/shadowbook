@@ -3,6 +3,7 @@
 // to the opening, in the Library's cache store, so coming back does not fetch them all again.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { fetchChessCom, fetchLichess } from '../lib/sources';
+import { loadIdentity, saveIdentity, useIdentity } from '../lib/storage';
 import type { Game, TimeClass } from '../lib/types';
 import * as db from './db';
 import { gamesInWindow, pickGames, PICK, type GamesSite } from './model/fromGames';
@@ -26,7 +27,7 @@ export interface Fetched {
 const cacheKey = (site: GamesSite, username: string) => `games:${site}:${username.trim().toLowerCase()}`;
 
 export function GamesForm(props: {
-  /** Prefilled, e.g. from the last decks built from games. */
+  /** Prefilled: the saved identity, else the player of the last openings built from games. */
   initial?: { site: GamesSite; username: string };
   /** Label of the main button, given the number of games picked, e.g. "Preview 500 games". */
   action(count: number): string;
@@ -47,6 +48,9 @@ export function GamesForm(props: {
   const [note, setNote] = useState('');
   const abort = useRef<AbortController | null>(null);
   useEffect(() => () => abort.current?.abort(), []);
+  const you = useIdentity();
+  const [remember, setRemember] = useState(true);
+  const isYou = !!you && you.site === site && you.username.toLowerCase() === username.trim().toLowerCase();
 
   // Games fetched before for the prefilled player: use them, and offer to update.
   useEffect(() => {
@@ -82,6 +86,8 @@ export function GamesForm(props: {
       const f: Fetched = { site, username: name, months, ...w, at: Date.now() };
       setFetched(f);
       setClasses([w.counts[0][0]]);
+      // Asked once: saved only after games were found, so a mistyped name is never remembered.
+      if (remember && !loadIdentity()) saveIdentity({ site, username: name });
       db.cachePut(cacheKey(site, name), f).catch(() => undefined);
     } catch (e) {
       if (!ctl.signal.aborted) setNote(e instanceof Error ? e.message : 'Could not fetch the games.');
@@ -121,6 +127,18 @@ export function GamesForm(props: {
           {busy ? 'Fetching…' : fetched ? 'Fetch again' : 'Fetch games'}
         </button>
       </form>
+      {isYou ? (
+        <p className="muted small">
+          Filled in as you. Kept only on this device; change or remove it in <a href="#library/settings">Settings</a>.
+        </p>
+      ) : (
+        !you && (
+          <label className="rep-check small">
+            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Remember this as me
+            <span className="muted"> – kept only on this device; change or remove it in Settings.</span>
+          </label>
+        )
+      )}
       {progress && <p className="muted small">{progress}</p>}
       {note && <p className="muted small">{note}</p>}
 

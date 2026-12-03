@@ -181,11 +181,11 @@ function Starters({ starters, onAdd, onPreview, onOpen }: { starters: Parameters
       <div className="shelf-head">
         <div>
           <h2 id="starters-title">Start from a classic</h2>
-          <p className="muted small">Eight common openings with the main ideas explained.</p>
+          <p className="muted small">{starters.length} common openings with the main ideas explained.</p>
         </div>
         <div className="row">
           <span className="muted small" aria-live="polite">
-            {first + 1}–{last} of {starters.length}
+            {last > first + 1 ? `${first + 1}–${last}` : first + 1} of {starters.length}
           </span>
           <button className="btn small" onClick={() => page(-1)} disabled={first === 0} aria-label="Previous openings">
             ‹
