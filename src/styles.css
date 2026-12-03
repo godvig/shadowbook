@@ -173,3 +173,6 @@ body:not([data-view='match']) .seo-content { display: none; }
 body[data-review] .seo-content, body[data-review] .lang-note { display: none; }
 .lang-note { margin: 0 0 14px; font-size: 14px; }
 .lang-note a { color: var(--blue); }
+.today-box { margin-bottom: 18px; }
+.today-box p { margin: 0 0 10px; }
+.today-box .eyebrow { margin-bottom: 4px; }

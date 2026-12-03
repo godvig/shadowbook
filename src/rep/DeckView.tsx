@@ -10,7 +10,7 @@ import { deckCounts, deckDrills } from './model/cards';
 import { addPath, childrenOf, makeMain, removeEdge, updateEdge } from './model/deck';
 import type { Brush, Card, Deck, Edge, Shape } from './model/types';
 import { LineView } from './LineView';
-import { cardState, GLYPH_NAMES, GLYPHS, GlyphMark, type CardState } from './marks';
+import { GLYPH_NAMES, GLYPHS, GlyphMark, type CardState } from './marks';
 import { RepTree } from './RepTree';
 import { buildTree, moveNumber } from './tree';
 
@@ -73,13 +73,8 @@ export function DeckView(props: {
   const tree = useMemo(() => buildTree(deck, edges, props.cards), [deck, edges, props.cards]);
   const drills = deckDrills(deck, edges, props.cards);
   const counts = deckCounts(drills, new Date(), 0, deck.startMove);
-  const states = useMemo(() => {
-    const now = new Date();
-    const out = { new: 0, due: 0, ok: 0 };
-    for (const d of drills) out[cardState(d.card, now)]++;
-    return out;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [edges, props.cards]);
+  // The same numbers as the opening's card in the library.
+  const states = { new: counts.learn, due: counts.review, ok: counts.learned - counts.review };
   const [view, setView] = useState<'line' | 'all'>('line');
   const own = edges.filter((e) => e.mine && e.rank === 0).length;
 
@@ -313,7 +308,7 @@ function MoveKey({ states, view }: { states: Record<CardState, number>; view: 'l
       {total > 0 && (
         <div className="key-row" aria-label="Your moves in this opening">
           <span className="state-pill new">
-            <span className="dot new" /> {states.new} not learned yet
+            <span className="dot new" /> {states.new} to learn
           </span>
           <span className="state-pill due">
             <span className="dot due" /> {states.due} to review

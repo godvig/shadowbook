@@ -2,12 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { Board } from '../components/Board';
 import { demoOpponent, makeOpponent, scout, type Opponent } from '../lib/opponent';
 import { gamesFromPgn, mostFrequentPlayer, SourceError } from '../lib/sources';
-import { recentPlayers, useIdentity } from '../lib/storage';
+import { loadTodaySummary, recentPlayers, useIdentity } from '../lib/storage';
+import { today as todayOf } from '../rep/model/today';
+import { TodayBox } from '../rep/TodayBox';
+import type { LibraryStart } from './Library';
 import type { Site } from '../lib/types';
 
 const HERO_FEN = 'rnbqkbnr/pp3ppp/4p3/2pp4/4PP2/2N5/PPPP2PP/R1BQKBNR w KQkq - 0 4';
 
-export function Home({ onScouted }: { onScouted: (o: Opponent) => void }) {
+export function Home({ onScouted, onLibrary }: { onScouted: (o: Opponent) => void; onLibrary: (start: LibraryStart) => void }) {
   const [site, setSite] = useState<'chess.com' | 'lichess'>('chess.com');
   const [username, setUsername] = useState('');
   const [busy, setBusy] = useState(false);
@@ -18,6 +21,12 @@ export function Home({ onScouted }: { onScouted: (o: Opponent) => void }) {
   const abort = useRef<AbortController | null>(null);
   // Your own username, if you told the Library once. The scout form below is for opponents and is never filled in.
   const you = useIdentity();
+  // One localStorage read: the summary the Library leaves behind. Shown only when there is something to review.
+  const [waiting] = useState(() => {
+    const s = loadTodaySummary();
+    const t = s && todayOf(s, new Date());
+    return t && t.review > 0 ? t : null;
+  });
 
   useEffect(() => {
     recentPlayers().then(setRecent);
@@ -57,6 +66,7 @@ export function Home({ onScouted }: { onScouted: (o: Opponent) => void }) {
 
   return (
     <>
+      {waiting && <TodayBox today={waiting} onStart={() => onLibrary({ trainAll: true })} />}
       <section className="hero">
         <div>
           <p className="eyebrow">Opening sparring</p>

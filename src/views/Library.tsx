@@ -25,7 +25,8 @@ import { Shelf, type DeckInfo } from '../rep/Shelf';
 import { STARTERS, starterDeck, type Starter } from '../rep/starters';
 import { Train } from '../rep/Train';
 import type { Opponent } from '../lib/opponent';
-import { useIdentity } from '../lib/storage';
+import { saveTodaySummary, useIdentity } from '../lib/storage';
+import { DEFAULT_SECONDS_PER_MOVE, secondsPerMove, today as todayOf, type TodaySummary } from '../rep/model/today';
 import { isLibraryOAuthReturn } from '../live/lichessAuth';
 import '../rep/rep.css';
 
@@ -47,6 +48,8 @@ export interface LibraryStart {
   add?: { color: Color; line: string[]; name: string };
   /** "Train this position" from the Debrief: the position after `line`, where your book has a move. */
   train?: { color: Color; line: string[] };
+  /** The Today box on Home: start "Train all". */
+  trainAll?: boolean;
   /** "Build openings from my games" from Report's empty "Your book vs theirs". */
   build?: boolean;
 }
@@ -204,6 +207,7 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
     if (start.drill) go({ page: 'drill' });
     if (start.add) go({ page: 'add' });
     if (start.build) setAdding('games');
+    if (start.trainAll) trainAll();
     if (start.train) {
       const { color, line } = start.train;
       const d = drillAt(color, fenKey(positionAfter(line).fen));
@@ -231,6 +235,27 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
     for (const e of lib?.edges ?? []) m.set(e.deckId, [...(m.get(e.deckId) ?? []), e]);
     return m;
   }, [lib]);
+  // Your own pace from the review log, for the Today estimate.
+  const [pace, setPace] = useState(DEFAULT_SECONDS_PER_MOVE);
+  useEffect(() => {
+    db.loadReviews().then((r) => setPace(secondsPerMove(r.map((x) => x.at))), () => undefined);
+  }, []);
+  // "Today", counted once per move across openings, as Train all asks it. A copy goes to localStorage after every
+  // change, for the Home page.
+  const summary = useMemo((): TodaySummary | null => {
+    if (!lib) return null;
+    const learned = new Map<string, number>();
+    const fresh = new Set<string>();
+    for (const d of lib.decks)
+      for (const x of deckDrills(d, edgesBy.get(d.id) ?? [], cards)) {
+        if (x.move < d.startMove) continue;
+        if (isNew(x.card)) fresh.add(x.card.id);
+        else learned.set(x.card.id, Math.floor(x.card.fsrs.due.getTime() / 60000));
+      }
+    return { v: 1, due: [...learned.values()].sort((a, b) => a - b), fresh: fresh.size, newPerDay: lib.settings.newPerDay, newDay: today(), newToday: lib.newToday, secondsPerMove: pace };
+  }, [lib, edgesBy, cards, pace]);
+  useEffect(() => saveTodaySummary(summary), [summary]);
+
   // Computed once per prep session, so grading cards doesn't reshuffle it.
   const prepDrills = useMemo(() => {
     if (route.page !== 'prep' || !opponent || !lib || !own) return [];
@@ -262,19 +287,6 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
   const newLeft = Math.max(0, lib.settings.newPerDay - lib.newToday);
   const drillsOf = (d: Deck) => deckDrills(d, edgesBy.get(d.id) ?? [], cards);
 
-  /** Every deck's queue, each card once, with one budget for new cards: how much there is to review today. */
-  const dueToday = () => {
-    const seen = new Set<string>();
-    let budget = newLeft;
-    for (const d of lib.decks) {
-      for (const x of drillQueue(drillsOf(d), now, budget, d.startMove)) {
-        if (seen.has(x.card.id)) continue;
-        seen.add(x.card.id);
-        if (isNew(x.card)) budget--;
-      }
-    }
-    return seen.size;
-  };
   const dueOf = (d: Deck) => deckCounts(drillsOf(d), now, newLeft, d.startMove).due;
   const edgesRecord = () => Object.fromEntries(lib.decks.map((d) => [d.id, edgesBy.get(d.id) ?? []]));
 
@@ -297,7 +309,7 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
         decks={lib.decks}
         allEdges={lib.edges}
         deck={d}
-        dueBy={new Map(lib.decks.map((x) => [x.id, dueOf(x)]))}
+        dueBy={new Map(lib.decks.map((x) => [x.id, deckCounts(drillsOf(x), now, newLeft, x.startMove).review]))}
         onEffects={applyEffects}
         onSettings={changeSettings}
         onOpenSettings={() => go({ page: 'settings' })}
@@ -493,7 +505,7 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
         cards={lib.cards}
         target={lib.settings.retention}
         drillsOf={drillsOf}
-        dueOf={dueOf}
+        dueOf={(d) => deckCounts(drillsOf(d), now, newLeft, d.startMove).review}
         drillFor={drillFor}
         onTrain={(d) => {
           setSingle({ title: 'A move you often miss', drills: [d], back: 'progress' });
@@ -613,7 +625,7 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
         <Shelf
           decks={infos}
           moves={lib.cards.length}
-          dueToday={dueToday()}
+          today={todayOf(summary!, now)}
           starters={STARTERS.map((s) => ({ ...s, signature: signatureFen(starterDeck(s).edges), moves: s.edges.filter((e) => e.from.split(' ')[1] === s.color).length, deckId: starterCopy(s.id)?.id }))}
           onOpen={(id) => go({ page: 'deck', id })}
           onTrain={(id) => go({ page: 'train', id })}

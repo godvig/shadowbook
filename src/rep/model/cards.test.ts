@@ -111,9 +111,9 @@ describe('card identity', () => {
     const edges = path([], d, ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Ba4']);
     let cards = syncCards([d], edges, [], now).cards;
     const drills = () => deckDrills(d, edges, new Map(cards.map((c) => [c.id, c])));
-    expect(deckCounts(drills(), now, 20)).toEqual({ total: 4, learned: 0, due: 4 });
-    expect(deckCounts(drills(), now, 2)).toEqual({ total: 4, learned: 0, due: 2 });
-    expect(deckCounts(drills(), now, 20, 3)).toEqual({ total: 2, learned: 0, due: 2 });
+    expect(deckCounts(drills(), now, 20)).toEqual({ total: 4, learned: 0, review: 0, learn: 4, due: 4 });
+    expect(deckCounts(drills(), now, 2)).toEqual({ total: 4, learned: 0, review: 0, learn: 4, due: 2 });
+    expect(deckCounts(drills(), now, 20, 3)).toEqual({ total: 2, learned: 0, review: 0, learn: 2, due: 2 });
     expect(drillQueue(drills(), now, 2).map((x) => x.move)).toEqual([1, 2]);
     expect(drillQueue(drills(), now, 20, 3)[0].path).toEqual(sansToUcis(['e4', 'e5', 'Nf3', 'Nc6']));
 

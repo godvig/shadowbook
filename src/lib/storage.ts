@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { Game, Site } from './types';
+import type { TodaySummary } from '../rep/model/today';
 
 /** Fetched games are cached per player in IndexedDB, so re-scouting is instant. */
 export interface CachedPlayer {
@@ -125,3 +126,27 @@ const snapshot = () => {
 
 /** The identity, kept current when it is saved or removed here or in another tab. */
 export const useIdentity = () => useSyncExternalStore(subscribe, snapshot, () => null);
+
+/**
+ * The Library's "Today" summary (see rep/model/today.ts), written by the Library after every change. Home reads only
+ * this key, so showing the box never opens the Library's database or loads its code.
+ */
+const TODAY_KEY = 'shadowbook.today';
+
+export function loadTodaySummary(): TodaySummary | null {
+  try {
+    const v = JSON.parse(local()?.getItem(TODAY_KEY) ?? 'null');
+    return v?.v === 1 && Array.isArray(v.due) ? (v as TodaySummary) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveTodaySummary(s: TodaySummary | null): void {
+  try {
+    if (s) local()?.setItem(TODAY_KEY, JSON.stringify(s));
+    else local()?.removeItem(TODAY_KEY);
+  } catch {
+    // Storage blocked or full: Home simply shows no box.
+  }
+}

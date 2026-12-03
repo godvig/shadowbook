@@ -1,5 +1,7 @@
 // "Your library" (design B): deck cards, most due first, and the starter openings below.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { Today } from './model/today';
+import { TodayBox } from './TodayBox';
 import type { Deck } from './model/types';
 import { MiniBoard } from './MiniBoard';
 import { sourceLabel } from './DeckView';
@@ -10,6 +12,11 @@ export interface DeckInfo {
   /** Cards of the deck at or after its start move. */
   total: number;
   learned: number;
+  /** Learned moves that are due. */
+  review: number;
+  /** Moves never trained. */
+  learn: number;
+  /** What training this opening now holds: the reviews and today's share of new moves. */
   due: number;
   signature: string;
 }
@@ -19,9 +26,9 @@ const STEP = 3;
 
 export function Shelf(props: {
   decks: DeckInfo[];
-  /** Positions in the library, each counted once, and how many are up for review today. */
+  /** Positions in the library, each counted once. */
   moves: number;
-  dueToday: number;
+  today: Today;
   starters: (Starter & { signature: string; moves: number; deckId?: string })[];
   onOpen(id: string): void;
   onTrain(id: string): void;
@@ -52,16 +59,11 @@ export function Shelf(props: {
           <h1>Your library</h1>
           {!empty && (
             <p className="muted">
-              {props.decks.length} opening{props.decks.length === 1 ? '' : 's'} · {props.moves} move{props.moves === 1 ? '' : 's'} · {props.dueToday} to review today
+              {props.decks.length} opening{props.decks.length === 1 ? '' : 's'} · {props.moves} move{props.moves === 1 ? '' : 's'}
             </p>
           )}
         </div>
         <div className="row">
-          {!empty && (
-            <button className={`btn${props.dueToday ? ' primary' : ''}`} disabled={!props.dueToday} onClick={props.onTrainAll}>
-              Train all {props.dueToday || ''}
-            </button>
-          )}
           <button className={`btn${empty ? '' : ' ghost'}`} onClick={() => props.onAdd()}>
             + Add
           </button>
@@ -75,6 +77,8 @@ export function Shelf(props: {
           )}
         </div>
       </div>
+
+      {!empty && <TodayBox today={props.today} onStart={props.onTrainAll} />}
 
       {empty ? (
         <div className="card shelf-welcome">
@@ -111,7 +115,7 @@ export function Shelf(props: {
                   <span style={{ width: `${d.total ? (100 * d.learned) / d.total : 0}%` }} />
                 </div>
                 <p className="small">
-                  {d.total ? Math.round((100 * d.learned) / d.total) : 0}% learned · <b>{d.due}</b> to review
+                  {d.total ? Math.round((100 * d.learned) / d.total) : 0}% learned · <b>{d.review}</b> to review · {d.learn} to learn
                 </p>
                 <div className="row">
                   <button className={`btn small${d.due ? ' primary' : ''}`} disabled={!d.due} onClick={() => props.onTrain(d.deck.id)}>
@@ -230,3 +234,4 @@ function Starters({ starters, onAdd, onPreview, onOpen }: { starters: Parameters
     </section>
   );
 }
+

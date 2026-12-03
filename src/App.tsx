@@ -147,6 +147,7 @@ export default function App() {
         )}
         {view.name === 'home' && (
           <Home
+            onLibrary={(st) => setView({ name: 'library', start: st, key: Date.now() })}
             onScouted={(o) => {
               setOpponent(o);
               setView({ name: 'report' });

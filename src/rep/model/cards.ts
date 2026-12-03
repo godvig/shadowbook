@@ -72,14 +72,21 @@ export function deckDrills(deck: Deck, edges: Edge[], cards: Map<string, Card>):
 export const isNew = (c: Card) => c.fsrs.state === State.New;
 export const isDue = (c: Card, now: Date) => !isNew(c) && c.fsrs.due.getTime() <= now.getTime();
 
-/** Deck counts at or after `startMove`. Due includes new cards still inside today's budget (`newLeft`). */
+/**
+ * Deck counts at or after `startMove`, the same wherever an opening is shown. `review`: learned moves that are due.
+ * `learn`: moves never trained. `due`: what a session holds now, the reviews plus the new moves today's budget
+ * (`newLeft`) still lets in.
+ */
 export function deckCounts(drills: Drill[], now: Date, newLeft: number, startMove = 1) {
   const inRange = drills.filter((d) => d.move >= startMove);
-  const fresh = inRange.filter((d) => isNew(d.card)).length;
+  const learn = inRange.filter((d) => isNew(d.card)).length;
+  const review = inRange.filter((d) => isDue(d.card, now)).length;
   return {
     total: inRange.length,
-    learned: inRange.length - fresh,
-    due: inRange.filter((d) => isDue(d.card, now)).length + Math.min(fresh, Math.max(0, newLeft)),
+    learned: inRange.length - learn,
+    review,
+    learn,
+    due: review + Math.min(learn, Math.max(0, newLeft)),
   };
 }
 
