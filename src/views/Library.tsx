@@ -25,7 +25,8 @@ import { Shelf, type DeckInfo } from '../rep/Shelf';
 import { STARTERS, starterDeck, type Starter } from '../rep/starters';
 import { Train } from '../rep/Train';
 import type { Opponent } from '../lib/opponent';
-import { saveTodaySummary, useIdentity } from '../lib/storage';
+import { loadBackupState, saveBackupState, saveTodaySummary, useIdentity } from '../lib/storage';
+import { shouldRemind, snoozed, type BackupState } from '../rep/model/backupReminder';
 import { DEFAULT_SECONDS_PER_MOVE, secondsPerMove, today as todayOf, type TodaySummary } from '../rep/model/today';
 import { isLibraryOAuthReturn } from '../live/lichessAuth';
 import '../rep/rep.css';
@@ -235,11 +236,17 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
     for (const e of lib?.edges ?? []) m.set(e.deckId, [...(m.get(e.deckId) ?? []), e]);
     return m;
   }, [lib]);
-  // Your own pace from the review log, for the Today estimate.
-  const [pace, setPace] = useState(DEFAULT_SECONDS_PER_MOVE);
+  // The review log's times, read once: your own pace for the Today estimate, and the backup reminder.
+  const [reviewTimes, setReviewTimes] = useState<string[] | null>(null);
   useEffect(() => {
-    db.loadReviews().then((r) => setPace(secondsPerMove(r.map((x) => x.at))), () => undefined);
+    db.loadReviews().then((r) => setReviewTimes(r.map((x) => x.at)), () => setReviewTimes([]));
   }, []);
+  const pace = useMemo(() => (reviewTimes ? secondsPerMove(reviewTimes) : DEFAULT_SECONDS_PER_MOVE), [reviewTimes]);
+  const [backupState, setBackupState] = useState(loadBackupState);
+  const changeBackupState = (s: BackupState) => {
+    saveBackupState(s);
+    setBackupState(s);
+  };
   // "Today", counted once per move across openings, as Train all asks it. A copy goes to localStorage after every
   // change, for the Home page.
   const summary = useMemo((): TodaySummary | null => {
@@ -342,7 +349,10 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
     setAllOrder(null);
     go({ page: 'train', id: ALL });
   };
-  const backup = async () => download(`shadowbook-library-${today()}.json`, backupJson(await db.loadBackup()), 'application/json');
+  const backup = async () => {
+    download(`shadowbook-library-${today()}.json`, backupJson(await db.loadBackup()), 'application/json');
+    changeBackupState({ lastAt: new Date().toISOString() });
+  };
   const restoreBackup = async (b: ReturnType<typeof parseBackup>) => {
     await db.restore(b);
     setLib(await db.loadLibrary(today()));
@@ -497,7 +507,7 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
       />
     );
   } else if (route.page === 'settings') {
-    page = <SettingsPage settings={lib.settings} decks={lib.decks} onSettings={changeSettings} onReset={resetProgress} onBackup={backup} onRestore={restoreBackup} onBack={toShelf} />;
+    page = <SettingsPage settings={lib.settings} decks={lib.decks} lastBackup={backupState.lastAt} onSettings={changeSettings} onReset={resetProgress} onBackup={backup} onRestore={restoreBackup} onBack={toShelf} />;
   } else if (route.page === 'progress') {
     page = (
       <Progress
@@ -626,6 +636,8 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
           decks={infos}
           moves={lib.cards.length}
           today={todayOf(summary!, now)}
+          remindBackup={!!reviewTimes && shouldRemind(reviewTimes, backupState, now)}
+          onLater={() => changeBackupState({ ...backupState, ...snoozed(new Date()) })}
           starters={STARTERS.map((s) => ({ ...s, signature: signatureFen(starterDeck(s).edges), moves: s.edges.filter((e) => e.from.split(' ')[1] === s.color).length, deckId: starterCopy(s.id)?.id }))}
           onOpen={(id) => go({ page: 'deck', id })}
           onTrain={(id) => go({ page: 'train', id })}

@@ -29,6 +29,9 @@ export function Shelf(props: {
   /** Positions in the library, each counted once. */
   moves: number;
   today: Today;
+  /** Show the quiet backup line; "Not now" calls onLater. */
+  remindBackup: boolean;
+  onLater(): void;
   starters: (Starter & { signature: string; moves: number; deckId?: string })[];
   onOpen(id: string): void;
   onTrain(id: string): void;
@@ -79,6 +82,17 @@ export function Shelf(props: {
       </div>
 
       {!empty && <TodayBox today={props.today} onStart={props.onTrainAll} />}
+      {!empty && props.remindBackup && (
+        <p className="row small backup-nudge" role="status">
+          <span>Your openings are stored only in this browser. Download a backup.</span>
+          <button className="btn small" onClick={props.onBackup}>
+            Download backup
+          </button>
+          <button className="btn small ghost" onClick={props.onLater}>
+            Not now
+          </button>
+        </p>
+      )}
 
       {empty ? (
         <div className="card shelf-welcome">

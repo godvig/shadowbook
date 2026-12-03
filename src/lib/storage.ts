@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Game, Site } from './types';
 import type { TodaySummary } from '../rep/model/today';
+import type { BackupState } from '../rep/model/backupReminder';
 
 /** Fetched games are cached per player in IndexedDB, so re-scouting is instant. */
 export interface CachedPlayer {
@@ -148,5 +149,25 @@ export function saveTodaySummary(s: TodaySummary | null): void {
     else local()?.removeItem(TODAY_KEY);
   } catch {
     // Storage blocked or full: Home simply shows no box.
+  }
+}
+
+/** When a Library backup was last downloaded, and whether its reminder is hidden (see rep/model/backupReminder.ts). */
+const BACKUP_KEY = 'shadowbook.backup';
+
+export function loadBackupState(): BackupState {
+  try {
+    const v = JSON.parse(local()?.getItem(BACKUP_KEY) ?? 'null');
+    return v && typeof v === 'object' ? { lastAt: typeof v.lastAt === 'string' ? v.lastAt : undefined, snoozeUntil: typeof v.snoozeUntil === 'string' ? v.snoozeUntil : undefined } : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveBackupState(s: BackupState): void {
+  try {
+    local()?.setItem(BACKUP_KEY, JSON.stringify(s));
+  } catch {
+    // Storage blocked or full: the reminder may come back, nothing else changes.
   }
 }
