@@ -133,10 +133,12 @@ export function GamesForm(props: {
         </p>
       ) : (
         !you && (
-          <label className="rep-check small">
-            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Remember this as me
-            <span className="muted"> – kept only on this device; change or remove it in Settings.</span>
-          </label>
+          <>
+            <label className="rep-check small">
+              <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Remember this as me
+            </label>
+            <p className="muted small">Kept only on this device; change or remove it in Settings.</p>
+          </>
         )
       )}
       {progress && <p className="muted small">{progress}</p>}

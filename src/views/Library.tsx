@@ -97,6 +97,8 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
     const onPop = () => {
       if (!isLibraryHash(location.hash)) return;
       setDeckLine([]);
+      // Back, forward or a link (such as "Settings" in the games form) leaves the add dialog behind.
+      setAdding(null);
       setRoute(parseRoute(location.hash));
     };
     window.addEventListener('popstate', onPop);
