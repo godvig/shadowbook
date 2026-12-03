@@ -180,6 +180,7 @@ export default function App() {
             onRematch={(ucis) => start(view.settings, ucis)}
             onNewOpponent={() => setView({ name: 'home' })}
             onReport={() => setView({ name: 'report' })}
+            onLibrary={(st) => setView({ name: 'library', start: st, key: Date.now() })}
           />
         )}
         <footer className="footer">

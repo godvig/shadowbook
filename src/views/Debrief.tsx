@@ -5,6 +5,8 @@ import { bookMoves, scorePct } from '../lib/book';
 import { playUci } from '../lib/chess';
 import { reviewGame, suggestBetter, type MoveReview } from '../lib/review';
 import type { Opponent } from '../lib/opponent';
+import { YourBook } from '../rep/YourBook';
+import type { LibraryStart } from './Library';
 import type { FinishedGame, GameSettings } from './Game';
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -16,6 +18,7 @@ export function Debrief({
   onRematch,
   onNewOpponent,
   onReport,
+  onLibrary,
 }: {
   opponent: Opponent;
   settings: GameSettings;
@@ -23,6 +26,7 @@ export function Debrief({
   onRematch: (startUcis: string[]) => void;
   onNewOpponent: () => void;
   onReport: () => void;
+  onLibrary: (start: LibraryStart) => void;
 }) {
   const [reviews, setReviews] = useState<MoveReview[] | null>(null);
   const [reviewError, setReviewError] = useState('');
@@ -140,6 +144,7 @@ export function Debrief({
               </p>
             );
           })()}
+          <YourBook you={settings.you} ucis={ucis} sans={sans} fens={fens} name={`Sparring vs ${opponent.username}`} onLibrary={onLibrary} />
         </div>
 
         <div className="card">

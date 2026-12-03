@@ -136,14 +136,21 @@ export function mainLine<T extends Pick<Edge, 'from' | 'to' | 'rank'>>(edges: It
 
 /**
  * Your moves across all decks, for looking up a position: main moves first (in deck order), then alternatives.
- * `size` is the number of positions where you have a move, per colour.
+ * `size` is the number of positions where you have a move, per colour; `has` and `goesOn` cover both sides' moves.
  */
 export function ownMoveIndex(decks: Deck[], edges: Iterable<Edge>) {
   const colorOf = new Map(decks.map((d) => [d.id, d.color]));
   const order = new Map(decks.map((d, i) => [d.id, i]));
   const byPos = new Map<string, Edge[]>();
+  // Every position in a colour's book, and those it goes on from, by either side's move.
+  const seen = new Set<string>();
+  const goesOn = new Set<string>();
   for (const e of edges) {
-    if (!e.mine || !colorOf.has(e.deckId)) continue;
+    if (!colorOf.has(e.deckId)) continue;
+    const c = colorOf.get(e.deckId);
+    seen.add(`${c}|${e.from}`).add(`${c}|${e.to}`);
+    goesOn.add(`${c}|${e.from}`);
+    if (!e.mine) continue;
     const k = `${colorOf.get(e.deckId)}|${e.from}`;
     const list = byPos.get(k);
     if (list) list.push(e);
@@ -159,6 +166,10 @@ export function ownMoveIndex(decks: Deck[], edges: Iterable<Edge>) {
   return {
     ownMoves: (color: Color, key: string): string[] => moves.get(`${color}|${key}`) ?? [],
     size: (color: Color) => size[color],
+    /** Whether the position is anywhere in that colour's book, reached by any move order. */
+    has: (color: Color, key: string) => seen.has(`${color}|${key}`),
+    /** Whether the book has a move from the position, for either side. */
+    goesOn: (color: Color, key: string) => goesOn.has(`${color}|${key}`),
   };
 }
 export type OwnMoveIndex = ReturnType<typeof ownMoveIndex>;

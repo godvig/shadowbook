@@ -30,6 +30,7 @@ import { isLibraryOAuthReturn } from '../live/lichessAuth';
 import '../rep/rep.css';
 
 const today = () => new Date().toISOString().slice(0, 10);
+const BACK_LABEL = { insights: 'Back to Insights', progress: 'Back to Progress', shelf: 'Back to Library' } as const;
 
 function positionAfter(line: string[]) {
   const c = new Chess(START_FEN);
@@ -44,6 +45,8 @@ export interface LibraryStart {
   drill?: { color: Color; line: string[]; title: string };
   /** "Add to my repertoire" from a match game: the line goes into a deck the user picks, or a new one. */
   add?: { color: Color; line: string[]; name: string };
+  /** "Train this position" from the Debrief: the position after `line`, where your book has a move. */
+  train?: { color: Color; line: string[] };
   /** "Build openings from my games" from Report's empty "Your book vs theirs". */
   build?: boolean;
 }
@@ -71,7 +74,7 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
   /** "Start at move" changed in training without "Remember": for this visit only. */
   const [startFor, setStartFor] = useState<Record<string, number>>({});
   /** "Train this position" from Insights or Progress: one card, trained on its own, then back there. */
-  const [single, setSingle] = useState<{ title: string; drills: Drill[]; back: 'insights' | 'progress' } | null>(null);
+  const [single, setSingle] = useState<{ title: string; drills: Drill[]; back: 'insights' | 'progress' | 'shelf' } | null>(null);
   /** "Train all": the decks in order, and how far along. */
   const [allOrder, setAllOrder] = useState<{ ids: string[]; at: number } | null>(null);
   const [error, setError] = useState('');
@@ -201,6 +204,18 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
     if (start.drill) go({ page: 'drill' });
     if (start.add) go({ page: 'add' });
     if (start.build) setAdding('games');
+    if (start.train) {
+      const { color, line } = start.train;
+      const d = drillAt(color, fenKey(positionAfter(line).fen));
+      if (d) {
+        setSingle({ title: 'A position from your game', drills: [d], back: 'shelf' });
+        go({ page: 'prep' });
+      } else {
+        // No move of yours to train there yet: show the position in the opening that has it.
+        const deck = deckFor(lib.decks, lib.edges, color, line);
+        if (deck) go({ page: 'deck', id: deck.id }, line);
+      }
+    }
     if (start.fill) {
       const { color, line } = start.fill;
       const d = deckFor(lib.decks, lib.edges, color, line) ?? createDeck(lib, color);
@@ -513,8 +528,8 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
         cards={lib.cards}
         newLeft={newLeft}
         practice
-        nextLabel={single.back === 'insights' ? 'Back to Insights' : 'Back to Progress'}
-        stopLabel={single.back === 'insights' ? 'Back to Insights' : 'Back to Progress'}
+        nextLabel={BACK_LABEL[single.back]}
+        stopLabel={BACK_LABEL[single.back]}
         settings={lib.settings}
         decks={lib.decks}
         allEdges={lib.edges}
