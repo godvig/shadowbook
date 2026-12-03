@@ -10,3 +10,6 @@ Synthetic test data for the Library PGN parser. All names, comments and lines ar
   A single-chapter export (`/api/study/{id}/{chapterId}.pgn`) is the same text as one chapter of this file.
 - `junk.pgn` is hand-written PGN as people paste it: `;` comments, `1.e4` without spaces, `0-0`, NAGs `$1`–`$6` and
   unknown ones, a broken tag, an illegal move, a null move `--`, unbalanced parentheses and an unclosed comment.
+- `backup-before-part-a.json` is a Library backup written by the code as it was before the Part A wording change
+  (commit c6504fd): two starter openings, some moves learned and missed, 25 reviews and changed settings. Invented
+  data only. It checks that a backup made then still restores whole.

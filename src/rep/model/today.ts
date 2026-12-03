@@ -47,6 +47,8 @@ export interface Today {
   review: number;
   /** Never-trained moves that today's budget still lets in. */
   learn: number;
+  /** All never-trained moves, the number the openings' cards add up to. */
+  fresh: number;
   /** Whole minutes for review + learn, at least 1 when there is anything. */
   minutes: number;
   /** When nothing is due: the next learned moves to come back, on one day. */
@@ -60,7 +62,7 @@ export function today(s: TodaySummary, now: Date): Today {
   const left = Math.max(0, s.newPerDay - (s.newDay === utcDay(now) ? s.newToday : 0));
   const learn = Math.min(s.fresh, left);
   const moves = review + learn;
-  const out: Today = { review, learn, minutes: moves ? Math.max(1, Math.round((moves * s.secondsPerMove) / 60)) : 0 };
+  const out: Today = { review, learn, fresh: s.fresh, minutes: moves ? Math.max(1, Math.round((moves * s.secondsPerMove) / 60)) : 0 };
   if (!review && review < s.due.length) {
     const first = new Date(s.due[review] * 60000);
     const day = localDay(first);
@@ -83,7 +85,8 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 /** The one calm line, e.g. "12 moves to review, about 4 minutes." */
 export function todayLine(t: Today): string {
-  if (t.review) return `${plural(t.review, 'move')} to review${t.learn ? ` and ${t.learn} to learn` : ''}, about ${plural(t.minutes, 'minute')}.`;
+  const learn = t.fresh > t.learn ? `${t.fresh} to learn (${t.learn} today)` : `${t.learn} to learn`;
+  if (t.review) return `${plural(t.review, 'move')} to review${t.learn ? ` and ${learn}` : ''}, about ${plural(t.minutes, 'minute')}.`;
   const next = t.next ? ` Next: ${plural(t.next.count, 'move')} ${t.next.when}.` : '';
   return `Nothing to review today.${next}`;
 }

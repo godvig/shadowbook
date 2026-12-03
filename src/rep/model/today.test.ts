@@ -16,7 +16,9 @@ describe('today', () => {
   it('keeps never-trained moves apart, inside what is left of the daily budget', () => {
     const t = today(summary({ due: [at(0, -1)], fresh: 30, newToday: 15 }), now);
     expect(t).toMatchObject({ review: 1, learn: 5, minutes: 2 });
-    expect(todayLine(t)).toBe('1 move to review and 5 to learn, about 2 minutes.');
+    // The opening's card says 30 to learn; Today says the same number, and how many of them fit in today.
+    expect(todayLine(t)).toBe('1 move to review and 30 to learn (5 today), about 2 minutes.');
+    expect(todayLine(today(summary({ due: [at(0, -1)], fresh: 4 }), now))).toBe('1 move to review and 4 to learn, about 2 minutes.');
     // A new day resets the budget.
     expect(today(summary({ fresh: 30, newToday: 15, newDay: '2026-11-30' }), now).learn).toBe(20);
   });

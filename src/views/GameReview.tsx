@@ -242,7 +242,7 @@ export default function GameReview({ game, tally, presets, actions }: { game: Li
                 </button>
               </div>
               <div className="row">
-                <span className="lbl">Add to my repertoire, up to {moveLabel(moves.map((m) => m.san), ply)}</span>
+                <span className="lbl">Add to my book, up to {moveLabel(moves.map((m) => m.san), ply)}</span>
                 <button className="lv-chip-btn" disabled={ply < 1} onClick={() => actions.onAdd(game, ucis, ply, 'w')}>
                   as White
                 </button>

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { createEmptyCard, fsrs, Rating } from 'ts-fsrs';
@@ -120,3 +121,18 @@ async function seedFromBackup() {
   const v1 = JSON.stringify({ app: 'shadowbook', kind: 'repertoire', version: 1, entries: [entry('w', [], ['e2e4']), entry('w', ['e4', 'e5'], ['g1f3'])] });
   await restore(parseBackup(v1, now));
 }
+
+describe('a backup saved before the interface spoke of openings (Part A)', () => {
+  it('restores with every opening, move, schedule and review intact', async () => {
+    const text = readFileSync(new URL('./model/__fixtures__/backup-before-part-a.json', import.meta.url), 'utf8');
+    const original = JSON.parse(text);
+    await restore(parseBackup(text));
+    const b = await loadBackup();
+    expect(b.decks.map((d) => d.id).sort()).toEqual(original.decks.map((d: { id: string }) => d.id).sort());
+    expect(b.edges).toHaveLength(original.edges.length);
+    const due = (cards: { id: string; fsrs: { due: string | Date } }[]) => cards.map((c) => `${c.id} ${new Date(c.fsrs.due).toISOString()}`).sort();
+    expect(due(b.cards)).toEqual(due(original.cards));
+    expect(b.reviews.map((r) => r.at).sort()).toEqual(original.reviews.map((r: { at: string }) => r.at).sort());
+    expect(b.settings).toEqual(original.settings);
+  });
+});

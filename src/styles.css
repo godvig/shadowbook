@@ -103,9 +103,12 @@ cg-board square.check { background: radial-gradient(ellipse at center, rgba(255,
    makes phones scroll sideways. Keep the row inside the board, each letter in its own square's bottom-right corner. */
 .cg-wrap coords.files { left: 0; bottom: 0; }
 .cg-wrap coords.files coord { text-align: right; padding-right: 3px; }
+/* Rank numbers sit on the left column, so they take the other square colour too: a1 is dark; with Black at the
+   bottom the column is h1…h8 and h1 is light. chessground marks that case on the coords element itself. */
 .cg-wrap coords.ranks coord:nth-child(odd) { color: var(--board-light); }
 .cg-wrap coords.ranks coord:nth-child(even) { color: var(--board-dark); }
-.orientation-black .cg-wrap coords.ranks coord:nth-child(odd) { color: var(--board-dark); }
+.cg-wrap coords.ranks.black coord:nth-child(odd) { color: var(--board-dark); }
+.cg-wrap coords.ranks.black coord:nth-child(even) { color: var(--board-light); }
 /* Each file letter sits on its own square, so it takes the other square colour: a1 is dark (light letter); with Black
    at the bottom the row is a8…h8 and a8 is light (dark letter). The DOM order is a…h either way. */
 .cg-wrap coords.files coord:nth-child(odd) { color: var(--board-light); }

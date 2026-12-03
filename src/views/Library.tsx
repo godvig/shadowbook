@@ -238,8 +238,9 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
   }, [lib]);
   // The review log's times, read once: your own pace for the Today estimate, and the backup reminder.
   const [reviewTimes, setReviewTimes] = useState<string[] | null>(null);
+  const readReviewTimes = () => db.loadReviews().then((r) => setReviewTimes(r.map((x) => x.at)), () => setReviewTimes([]));
   useEffect(() => {
-    db.loadReviews().then((r) => setReviewTimes(r.map((x) => x.at)), () => setReviewTimes([]));
+    void readReviewTimes();
   }, []);
   const pace = useMemo(() => (reviewTimes ? secondsPerMove(reviewTimes) : DEFAULT_SECONDS_PER_MOVE), [reviewTimes]);
   const [backupState, setBackupState] = useState(loadBackupState);
@@ -356,6 +357,8 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
   const restoreBackup = async (b: ReturnType<typeof parseBackup>) => {
     await db.restore(b);
     setLib(await db.loadLibrary(today()));
+    // The restored log replaces the old one: the Today estimate and the backup reminder count from it.
+    await readReviewTimes();
   };
   /** The drill for a card in the first deck that has it, for "Train this position". */
   const drillFor = (id: string): Drill | undefined => {
