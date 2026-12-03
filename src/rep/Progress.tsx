@@ -32,6 +32,9 @@ export function Progress(props: {
   drillFor(cardId: string): Drill | undefined;
   onTrain(drill: Drill): void;
   onOpenDeck(id: string): void;
+  /** The first step when nothing has been trained yet. */
+  onTrainAll(): void;
+  onBuild(): void;
   onBack(): void;
 }) {
   const [reviews, setReviews] = useState<Review[] | null>(null);
@@ -56,6 +59,28 @@ export function Progress(props: {
   if (error) return <div className="progress-page">{back}<p className="err">{error}</p></div>;
   if (!reviews || !month) return <div className="progress-page">{back}<p className="muted">Reading your reviews…</p></div>;
 
+  if (!reviews.length)
+    return (
+      <div className="progress-page">
+        {back}
+        <h1>Progress</h1>
+        <div className="card progress-card">
+          <p>This page shows how your training goes, day by day, once you have trained.</p>
+          <div className="row">
+            {props.decks.length ? (
+              <button className="btn primary" onClick={props.onTrainAll}>
+                Start training
+              </button>
+            ) : (
+              <button className="btn primary" onClick={props.onBuild}>
+                Build openings from my games
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+
   const run = streak(reviews, now);
   const today = reviewsOn(reviews, localDay(now));
   const since = new Date(now.getTime() - 30 * 86_400_000).toISOString();
@@ -76,13 +101,13 @@ export function Progress(props: {
         </div>
         <div className="card tile">
           <span className="tile-n">{month.rate === null ? '–' : pct(month.rate)}</span>
-          <span className="muted small">remembered when due, last 30 days (target {pct(props.target)})</span>
+          <span className="muted small">remembered when it came back, last 30 days (target {pct(props.target)})</span>
         </div>
       </div>
 
       <section className="card progress-card">
-        <h2>Coming due</h2>
-        <p className="muted small">Learned moves that come back each day for the next two weeks. Today includes anything overdue; new moves are not counted.</p>
+        <h2>Coming up for review</h2>
+        <p className="muted small">Learned moves that come back each day for the next two weeks. Today includes anything left from earlier days; new moves are not counted.</p>
         <Forecast days={ahead} />
       </section>
 
@@ -92,14 +117,14 @@ export function Progress(props: {
           <>
             <p className="muted small">
               {month.due
-                ? `Of ${plural(month.due, 'review')} of learned moves that were due, you remembered ${month.remembered} (${pct(month.rate!)}). `
-                : 'No learned move has come due yet. '}
+                ? `Of ${plural(month.due, 'review')} of learned moves that came up for review, you remembered ${month.remembered} (${pct(month.rate!)}). `
+                : 'No learned move has come back for review yet. '}
               Each bar is one day's reviews; the coral part at its foot is the moves you missed. Point at a bar for its numbers.
             </p>
             <Month days={month.byDay} />
           </>
         ) : (
-          <p className="muted small">Nothing yet. Train a deck and your days show up here.</p>
+          <p className="muted small">Nothing yet. Train an opening and your days show up here.</p>
         )}
       </section>
 
@@ -140,17 +165,17 @@ export function Progress(props: {
       </section>
 
       <section className="card progress-card">
-        <h2>Decks</h2>
+        <h2>Openings</h2>
         <div className="progress-table-wrap">
           <table className="progress-table">
             <thead>
               <tr>
-                <th scope="col">Deck</th>
+                <th scope="col">Opening</th>
                 <th scope="col">Moves</th>
                 <th scope="col">New</th>
                 <th scope="col">Learning</th>
                 <th scope="col">Learned</th>
-                <th scope="col">Due</th>
+                <th scope="col">To review</th>
                 <th scope="col">Remembered</th>
                 <th scope="col">Last trained</th>
               </tr>
@@ -172,7 +197,7 @@ export function Progress(props: {
                     <td>{n.learning}</td>
                     <td>{n.learned}</td>
                     <td>{props.dueOf(d)}</td>
-                    <td title={due.length ? `${kept} of ${due.length} in the last 30 days` : 'Nothing due in the last 30 days'}>{due.length ? pct(kept / due.length) : '–'}</td>
+                    <td title={due.length ? `${kept} of ${due.length} in the last 30 days` : 'Nothing to review in the last 30 days'}>{due.length ? pct(kept / due.length) : '–'}</td>
                     <td>{d.lastTrainedAt ? new Date(d.lastTrainedAt).toLocaleDateString() : 'never'}</td>
                   </tr>
                 );
@@ -192,7 +217,7 @@ function Forecast({ days }: { days: { day: string; due: number }[] }) {
   const max = Math.max(1, ...days.map((d) => d.due));
   const w = 40;
   return (
-    <svg className="chart" viewBox={`0 0 ${days.length * w} ${H + BASE}`} role="img" aria-label={`Moves coming due: ${days.map((d, i) => `${i ? weekday(d.day) : 'today'} ${d.due}`).join(', ')}`}>
+    <svg className="chart" viewBox={`0 0 ${days.length * w} ${H + BASE}`} role="img" aria-label={`Moves coming up for review: ${days.map((d, i) => `${i ? weekday(d.day) : 'today'} ${d.due}`).join(', ')}`}>
       {days.map((d, i) => {
         const h = (d.due / max) * (H - 18);
         return (

@@ -158,7 +158,7 @@ export function Report({
           <Lines lines={book.lines.b} />
         </div>
 
-        {onLibrary && <MeetPanel opponent={opponent} compact onTrain={(c) => onLibrary({ prep: c })} onFill={(c, line) => onLibrary({ fill: { color: c, line } })} />}
+        {onLibrary && <MeetPanel opponent={opponent} compact onTrain={(c) => onLibrary({ prep: c })} onFill={(c, line) => onLibrary({ fill: { color: c, line } })} onBuild={() => onLibrary({ build: true })} />}
 
         {preset && (
           <div className="card">

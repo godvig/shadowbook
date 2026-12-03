@@ -13,7 +13,7 @@ export function LineView({ deck, edges, cards, path, onOpen }: { deck: Pick<Deck
   const { moves, repeats } = lineThrough(edges, path);
   const now = new Date();
   const ucis = moves.map((e) => e.uci);
-  if (!moves.length) return <p className="small muted">Nothing here yet. Play a move on the board to start.</p>;
+  if (!moves.length) return <p className="small muted">This is where you build the opening: play its first move on the board.</p>;
   return (
     <div className="rep-tree line-view">
       {moves.map((e, i) => {

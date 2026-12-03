@@ -192,7 +192,7 @@ export function Train(p: TrainProps) {
         </div>
         <div className="row train-progress">
           <span className="muted small">
-            {s.mode === 'lines' ? `Line ${Math.min(s.index + 1, total)} of ${total}` : `Card ${Math.min(s.index + 1, total)} of ${total}`}
+            {s.mode === 'lines' ? `Line ${Math.min(s.index + 1, total)} of ${total}` : `${Math.min(s.index + 1, total)} of ${total}`}
             {s.mode === 'lines' && leftInLine > 0 && ` · ${leftInLine} move${leftInLine === 1 ? '' : 's'} of yours left`}
           </span>
           <div className="bar" aria-hidden>
@@ -206,12 +206,12 @@ export function Train(p: TrainProps) {
           <div className="train-controls">
             <label className="train-deck">
               <span className="eyebrow">Opening</span>
-              <select value={p.deck?.id ?? ''} onChange={(e) => p.onDeck?.(e.target.value)} aria-label="Deck">
+              <select value={p.deck?.id ?? ''} onChange={(e) => p.onDeck?.(e.target.value)} aria-label="Opening">
                 {!p.deck && <option value="">{p.title}</option>}
                 {p.decks.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.name}
-                    {p.dueBy.get(d.id) ? ` · ${p.dueBy.get(d.id)} due` : ''}
+                    {p.dueBy.get(d.id) ? ` · ${p.dueBy.get(d.id)} to review` : ''}
                   </option>
                 ))}
               </select>
@@ -378,7 +378,7 @@ function Status({ s, fen }: { s: Session; fen: string }) {
     case 'end':
       return <p>End of this line.</p>;
     case 'extend':
-      return <p>{new Chess(fen).turn() === currentItem(s)?.color ? 'Play your move.' : 'Play their move, then your reply.'} Both are saved to this deck.</p>;
+      return <p>{new Chess(fen).turn() === currentItem(s)?.color ? 'Play your move.' : 'Play their move, then your reply.'} Both are saved to this opening.</p>;
     default:
       return null;
   }

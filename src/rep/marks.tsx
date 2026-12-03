@@ -15,7 +15,7 @@ export function GlyphMark({ glyph }: { glyph?: Glyph }) {
 }
 
 export type CardState = 'new' | 'due' | 'ok';
-export const CARD_STATES: Record<CardState, string> = { new: 'Not learned yet', due: 'Due for review', ok: 'Learned' };
+export const CARD_STATES: Record<CardState, string> = { new: 'Not learned yet', due: 'Up for review', ok: 'Learned' };
 
 export const cardState = (c: Card, now: Date): CardState => (c.fsrs.state === State.New ? 'new' : c.fsrs.due <= now ? 'due' : 'ok');
 

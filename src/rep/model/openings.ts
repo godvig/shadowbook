@@ -32,5 +32,5 @@ export function deckName(game: { name?: string; tags: Record<string, string>; ed
   const tag = game.tags.Opening?.trim();
   if (tag && tag !== '?') return tag;
   if (main.length) return ucisToSanLine(main.slice(0, 6).map((e) => e.uci));
-  return color === 'w' ? 'White deck' : 'Black deck';
+  return color === 'w' ? 'White opening' : 'Black opening';
 }

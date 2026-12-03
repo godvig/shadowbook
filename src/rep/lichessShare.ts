@@ -161,14 +161,14 @@ export async function sendDecks(token: string, target: Target, chapters: Chapter
   let studyId: string;
   let empty: string[] = [];
   if (target.kind === 'new') {
-    if (chapters.length > MAX_CHAPTERS) throw new Error(`A Lichess study holds at most ${MAX_CHAPTERS} chapters. Tick fewer decks.`);
+    if (chapters.length > MAX_CHAPTERS) throw new Error(`A Lichess study holds at most ${MAX_CHAPTERS} chapters. Tick fewer openings.`);
     studyId = await createStudy(token, target.name, target.visibility, f);
     empty = await chapterIds(token, studyId, f).catch(() => []);
   } else {
     studyId = target.id;
     const have = (await chapterIds(token, studyId, f)).length;
     if (have + chapters.length > MAX_CHAPTERS) {
-      throw new Error(`${target.name} has ${have} chapters and holds at most ${MAX_CHAPTERS}, so ${MAX_CHAPTERS - have} more fit. Tick fewer decks, or send them to a new study.`);
+      throw new Error(`${target.name} has ${have} chapters and holds at most ${MAX_CHAPTERS}, so ${MAX_CHAPTERS - have} more fit. Tick fewer openings, or send them to a new study.`);
     }
   }
   const result: SendResult = { studyId, url: `${LICHESS}/study/${studyId}`, sent: [], failed: [] };

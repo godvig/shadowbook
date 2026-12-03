@@ -43,6 +43,8 @@ export interface LibraryStart {
   drill?: { color: Color; line: string[]; title: string };
   /** "Add to my repertoire" from a match game: the line goes into a deck the user picks, or a new one. */
   add?: { color: Color; line: string[]; name: string };
+  /** "Build openings from my games" from Report's empty "Your book vs theirs". */
+  build?: boolean;
 }
 
 /** "Add a move" from Report: the deck of that colour that has the position, else the one trained last. */
@@ -196,6 +198,7 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
     if (start.prep) go({ page: 'prep' });
     if (start.drill) go({ page: 'drill' });
     if (start.add) go({ page: 'add' });
+    if (start.build) setAdding('games');
     if (start.fill) {
       const { color, line } = start.fill;
       const d = deckFor(lib.decks, lib.edges, color, line) ?? createDeck(lib, color);
@@ -236,7 +239,7 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
   }, [start]);
 
   if (error) return <div className="card rep-wrap"><p className="err">{error}</p></div>;
-  if (!lib || !own) return <div className="card rep-wrap"><p className="muted">Opening your library…</p></div>;
+  if (!lib || !own) return <div className="card rep-wrap"><p className="muted">Loading your library…</p></div>;
 
   const now = new Date();
   const newLeft = Math.max(0, lib.settings.newPerDay - lib.newToday);
@@ -306,6 +309,10 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
       () => setNotice('This browser did not allow copying. Use Export PGN instead.'),
     );
   const toShelf = () => go({ page: 'shelf' });
+  const trainAll = () => {
+    setAllOrder(null);
+    go({ page: 'train', id: ALL });
+  };
   const backup = async () => download(`shadowbook-library-${today()}.json`, backupJson(await db.loadBackup()), 'application/json');
   const restoreBackup = async (b: ReturnType<typeof parseBackup>) => {
     await db.restore(b);
@@ -356,7 +363,7 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
     const removed = plans.filter((x) => x.gone > 0);
     if (removed.length) {
       const where = removed.map((x) => `${x.d.name}${x.gone > 1 ? ` (with the ${x.gone - 1} move${x.gone === 2 ? '' : 's'} after it)` : ''}`).join(', ');
-      if (!window.confirm(`Remove ${san(h.uci)} from ${where}? ${san(better)} becomes your main move there, as a new card.`)) return;
+      if (!window.confirm(`Remove ${san(h.uci)} from ${where}? ${san(better)} becomes your main move there, as a new move to learn.`)) return;
     }
     let base = latest.current ?? lib;
     for (const x of plans) {
@@ -367,7 +374,7 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
     latest.current = base;
     setLib(base);
     go({ page: 'deck', id: targets[0].id }, [...h.path, better]);
-    setNotice(`${san(better)} is now your main move in ${targets.map((d) => d.name).join(', ')}, as a new card.`);
+    setNotice(`${san(better)} is now your main move in ${targets.map((d) => d.name).join(', ')}, as a new move to learn.`);
   };
   const deck = route.page === 'deck' || route.page === 'train' ? lib.decks.find((d) => d.id === route.id) : undefined;
   const starter = route.page === 'starter' ? STARTERS.find((s) => s.id === route.id) : undefined;
@@ -429,7 +436,8 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
       trainDeck(current, { label: nextDeck ? `Next: ${nextDeck.name}` : 'Back to Library', next: () => (nextDeck ? setAllOrder({ ...order, at: order.at + 1 }) : toShelf()) })
     ) : (
       <div className="card rep-done">
-        <h2>Nothing due right now</h2>
+        <h2>Nothing to review right now</h2>
+        <p>Training brings back the moves you are about to forget, and right now you know them all.</p>
         <button className="btn primary" onClick={toShelf}>
           Back to Library
         </button>
@@ -443,6 +451,7 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
         initial={lastPlayer()}
         engine={lib.settings.engine}
         hasCard={(color, key) => !!drillAt(color, key)}
+        onBuild={() => setAdding('games')}
         onBack={toShelf}
         onFix={fixHabit}
         onTrain={(color, key) => {
@@ -473,6 +482,8 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
           go({ page: 'prep' });
         }}
         onOpenDeck={(id) => go({ page: 'deck', id })}
+        onTrainAll={trainAll}
+        onBuild={() => setAdding('games')}
         onBack={toShelf}
       />
     );
@@ -483,6 +494,7 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
         ticked={route.id ? [route.id] : undefined}
         pgnOf={(d) => serializeDeck(d, edgesBy.get(d.id) ?? [], { studyTags: false })}
         backLabel={route.id ? (lib.decks.find((d) => d.id === route.id)?.name ?? 'Your library') : 'Your library'}
+        onBuild={() => setAdding('games')}
         onBack={() => (route.id ? go({ page: 'deck', id: route.id }) : toShelf())}
       />
     );
@@ -591,10 +603,7 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
           onShare={() => go({ page: 'share' })}
           onProgress={() => go({ page: 'progress' })}
           onSettings={() => go({ page: 'settings' })}
-          onTrainAll={() => {
-            setAllOrder(null);
-            go({ page: 'train', id: ALL });
-          }}
+          onTrainAll={trainAll}
           onAdd={(p) => setAdding(p ?? 'menu')}
           onAddStarter={(id) => addStarter(lib, STARTERS.find((s) => s.id === id)!)}
           onPreviewStarter={(id) => go({ page: 'starter', id })}
@@ -665,13 +674,13 @@ function AddLine({ color, line, name, decks, onPick, onNew, onCancel }: { color:
   const side = color === 'w' ? 'White' : 'Black';
   return (
     <div className="card rep-wrap rep-addline">
-      <h2>Add to my repertoire</h2>
+      <h2>Add to my book</h2>
       <p className="muted">
         As {side}: <span className="mono">{sans}</span>
       </p>
       {decks.length > 0 && (
         <>
-          <h3>Into one of your {side} decks</h3>
+          <h3>Into one of your {side} openings</h3>
           <ul className="rep-addline-decks">
             {decks.map((d) => (
               <li key={d.id}>
@@ -683,7 +692,7 @@ function AddLine({ color, line, name, decks, onPick, onNew, onCancel }: { color:
           </ul>
         </>
       )}
-      <h3>Or a new deck</h3>
+      <h3>Or a new opening</h3>
       <form
         className="rep-addline-new"
         onSubmit={(e) => {
@@ -691,9 +700,9 @@ function AddLine({ color, line, name, decks, onPick, onNew, onCancel }: { color:
           if (deckName.trim()) onNew(deckName.trim());
         }}
       >
-        <input aria-label="Name of the new deck" value={deckName} onChange={(e) => setDeckName(e.target.value)} maxLength={80} />
+        <input aria-label="Name of the new opening" value={deckName} onChange={(e) => setDeckName(e.target.value)} maxLength={80} />
         <button className="btn primary" type="submit" disabled={!deckName.trim()}>
-          Create deck
+          Create opening
         </button>
       </form>
       <p>

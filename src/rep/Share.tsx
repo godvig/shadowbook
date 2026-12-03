@@ -13,6 +13,8 @@ export function Share(props: {
   ticked?: string[];
   pgnOf(deck: Deck): string;
   backLabel: string;
+  /** The first step when there is nothing to send. */
+  onBuild(): void;
   onBack(): void;
 }) {
   const [ticked, setTicked] = useState<Set<string>>(new Set(props.ticked ?? props.decks.map((d) => d.id)));
@@ -90,6 +92,26 @@ export function Share(props: {
     setTicked(next);
   };
 
+  if (!props.decks.length)
+    return (
+      <div className="send-lichess">
+        <div className="deck-head">
+          <button className="link" onClick={props.onBack}>
+            ← {props.backLabel}
+          </button>
+        </div>
+        <h1>Send to Lichess</h1>
+        <div className="card send-card">
+          <p>This page copies your openings into a Lichess study, once you have an opening with moves in it.</p>
+          <div className="row">
+            <button className="btn primary" onClick={props.onBuild}>
+              Build openings from my games
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+
   return (
     <div className="send-lichess">
       <div className="deck-head">
@@ -99,13 +121,13 @@ export function Share(props: {
       </div>
       <h1>Send to Lichess</h1>
       <p className="muted">
-        Each deck becomes a chapter in a Lichess study, with its moves, signs, notes and arrows. It is a copy: sending again adds new chapters, and changes made on
+        Each opening becomes a chapter in a Lichess study, with its moves, signs, notes and arrows. It is a copy: sending again adds new chapters, and changes made on
         Lichess do not come back here.
       </p>
 
       <div className="card send-card">
         <div className="send-decks-head">
-          <h2>Decks</h2>
+          <h2>Openings</h2>
           <span className="muted small">
             {chosen.length} of {props.decks.length} ·{' '}
             <button className="link small" onClick={() => setTicked(new Set(props.decks.map((d) => d.id)))}>
@@ -134,8 +156,8 @@ export function Share(props: {
           <>
             <h2>Connect to Lichess</h2>
             <p className="small muted">
-              Lichess will ask you to let Shadowbook read and write your studies. This login is only for sending decks and is separate from the Match tab's. Only
-              the decks you send leave this browser.
+              Lichess will ask you to let Shadowbook read and write your studies. This login is only for sending openings and is separate from the Match tab's. Only
+              the openings you send leave this browser.
             </p>
             <button className="btn primary" disabled={!chosen.length} onClick={() => void connect([...ticked])}>
               Connect to Lichess
@@ -198,13 +220,13 @@ export function Share(props: {
             {tooMany && (
               <p className="small err">
                 {where === 'new'
-                  ? `A study holds at most ${MAX_CHAPTERS} chapters. Tick fewer decks.`
-                  : `This study has room for ${room} more chapter${room === 1 ? '' : 's'} (a study holds at most ${MAX_CHAPTERS}). Tick fewer decks, or send them to a new study.`}
+                  ? `A study holds at most ${MAX_CHAPTERS} chapters. Tick fewer openings.`
+                  : `This study has room for ${room} more chapter${room === 1 ? '' : 's'} (a study holds at most ${MAX_CHAPTERS}). Tick fewer openings, or send them to a new study.`}
               </p>
             )}
             <div className="row">
               <button className="btn primary" disabled={!chosen.length || tooMany || !!busy || (where === 'new' ? name.trim().length < 2 : have === null)} onClick={() => void send()}>
-                {busy || `Send ${chosen.length} deck${chosen.length === 1 ? '' : 's'}`}
+                {busy || `Send ${chosen.length} opening${chosen.length === 1 ? '' : 's'}`}
               </button>
             </div>
           </>

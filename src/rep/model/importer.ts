@@ -181,7 +181,7 @@ export function importMessage(r: ImportResult): string[] {
   const made = r.decks.filter((d) => d.created);
   const again = r.decks.filter((d) => !d.created);
   const n = (k: number, one: string, many = one + 's') => `${k} ${k === 1 ? one : many}`;
-  if (made.length) lines.push(`Added ${n(made.length, 'deck')}: ${made.map((d) => d.deck.name).join(', ')}.`);
+  if (made.length) lines.push(`Added ${n(made.length, 'opening')}: ${made.map((d) => d.deck.name).join(', ')}.`);
   for (const d of again) {
     const what = [d.added && `${n(d.added, 'new move')}`, d.updated && `${n(d.updated, 'move')} with new signs or notes`].filter(Boolean).join(', ');
     lines.push(`Updated “${d.deck.name}”: ${what || 'nothing new'}.`);

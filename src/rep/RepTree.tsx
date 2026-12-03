@@ -59,7 +59,7 @@ function Seq({ node, onOpen, extra, current, now, first }: Props & { node: TreeN
 
 export function RepTree({ nodes, onOpen, extra, current }: Props & { nodes: TreeNode[] }) {
   const now = new Date();
-  if (!nodes.length) return <p className="small muted">Nothing here yet.</p>;
+  if (!nodes.length) return <p className="small muted">This is where you build the opening: play its first move on the board.</p>;
   return (
     <div className="rep-tree">
       {nodes.length === 1 ? (

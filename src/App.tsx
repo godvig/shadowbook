@@ -121,7 +121,7 @@ export default function App() {
       </header>
       <main className="page">
         {view.name === 'library' && (
-          <Suspense fallback={<div className="card rep-wrap"><p className="muted">Opening your library…</p></div>}>
+          <Suspense fallback={<div className="card rep-wrap"><p className="muted">Loading your library…</p></div>}>
             <Library key={view.key} opponent={opponent} start={view.start} />
           </Suspense>
         )}

@@ -38,7 +38,7 @@ export function FromGames({
     const built = colors.flatMap((c) => buildDecks(picked, { username: fetched.username, color: c, openings }));
     setSkip(new Set());
     setPlan(planBuild(lib, built, fetched));
-    setNote(built.length ? '' : 'Too few games for a deck: a position needs at least 3 games to be followed.');
+    setNote(built.length ? '' : 'Too few games for an opening: a position needs at least 3 games to be followed.');
   };
 
   const edit = (i: number, from: string, uci: string) => setPlan((p) => p && p.map((x, j) => (j === i ? { ...x, edges: makeMain(x.edges, from, uci) } : x)));
@@ -49,7 +49,7 @@ export function FromGames({
     const r = commitBuild(lib, chosen);
     const made = chosen.filter((p) => p.isNew).length;
     const parts = [made && `${made} new`, chosen.length - made && `${chosen.length - made} updated`].filter(Boolean).join(', ');
-    onSaved(r.lib, r.write, `Saved ${chosen.length} deck${chosen.length === 1 ? '' : 's'} from your games (${parts}): ${chosen.map((p) => p.deck.name).join(', ')}.`);
+    onSaved(r.lib, r.write, `Saved ${chosen.length} opening${chosen.length === 1 ? '' : 's'} from your games (${parts}): ${chosen.map((p) => p.deck.name).join(', ')}.`);
     setPlan(null);
   };
 
@@ -57,9 +57,9 @@ export function FromGames({
 
   return (
     <div className="card rep-games">
-      <h2>Build decks from your games</h2>
+      <h2>Build openings from your games</h2>
       <p className="muted small">
-        Turns what you actually play into decks you can then correct. The games are fetched in this browser; only their opening moves are counted, and
+        Turns what you actually play into openings you can then correct. The games are fetched in this browser; only their opening moves are counted, and
         nothing is uploaded.
       </p>
       <GamesForm
@@ -84,7 +84,7 @@ export function FromGames({
 
       {plan && plan.length > 0 && (
         <div className="rep-games-plan">
-          <p className="muted small">Bold moves are yours, with how many games you played them in and your score. Untick a deck to leave it out.</p>
+          <p className="muted small">Bold moves are yours, with how many games you played them in and your score. Untick an opening to leave it out.</p>
           {plan.map((p, i) => {
             const positions = p.edges.filter((e) => e.mine && e.rank === 0).length;
             const mainNow = (from: string) => p.edges.find((e) => e.from === from && e.mine && e.rank === 0)?.uci;
@@ -107,7 +107,7 @@ export function FromGames({
                   <span className="muted small">
                     {p.built.opening ? `${colorName(p.deck.color)} · ` : ''}
                     {p.built.games} games · you scored {pct(p.built.points, p.built.games)} ·{' '}
-                    {p.isNew ? `new deck, ${positions} position${positions === 1 ? '' : 's'}` : p.added ? `updates your deck: ${p.added} new move${p.added === 1 ? '' : 's'}` : 'updates your deck: nothing new'}
+                    {p.isNew ? `new opening, ${positions} position${positions === 1 ? '' : 's'}` : p.added ? `updates your opening: ${p.added} new move${p.added === 1 ? '' : 's'}` : 'updates your opening: nothing new'}
                   </span>
                 </label>
                 {p.mainDiffers.map((m) => {

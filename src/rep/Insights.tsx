@@ -43,6 +43,8 @@ export function Insights(props: {
   onFix(h: Habit, better: string): void;
   onTrain(color: Color, key: string): void;
   onAddMove(color: Color, path: string[]): void;
+  /** The first step when the Library is empty: there is no book to check games against. */
+  onBuild(): void;
 }) {
   const [result, setResult] = useState<(Result & { fetched: Fetched }) | null>(null);
   const [checked, setChecked] = useState<Map<string, Checked>>(new Map());
@@ -87,13 +89,32 @@ export function Insights(props: {
       });
   }, [result, checked]);
 
+  const back = (
+    <div className="deck-head">
+      <button className="link" onClick={props.onBack}>
+        ← Your library
+      </button>
+    </div>
+  );
+  if (!props.decks.length)
+    return (
+      <div className="insights">
+        {back}
+        <h1>Insights</h1>
+        <div className="card rep-games">
+          <p>Insights checks your own games against your book, so it needs at least one opening first.</p>
+          <div className="row">
+            <button className="btn primary" onClick={props.onBuild}>
+              Build openings from my games
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+
   return (
     <div className="insights">
-      <div className="deck-head">
-        <button className="link" onClick={props.onBack}>
-          ← Your library
-        </button>
-      </div>
+      {back}
       <h1>Insights</h1>
       <p className="muted">
         Your own games against your book: the moves you keep playing that cost you points, where you forgot your move, and where you had no move ready.

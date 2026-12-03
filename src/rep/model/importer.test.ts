@@ -31,7 +31,7 @@ describe('importing a study', () => {
     expect(r.lib.decks[0].intro).toMatch(/^An intro comment/);
     expect(r.write.decks).toHaveLength(3);
     expect(r.write.cardsAdded.length).toBe(r.lib.cards.length);
-    expect(importMessage(r)[0]).toMatch(/^Added 3 decks: Italian ideas, Caro-Kann sketch/);
+    expect(importMessage(r)[0]).toMatch(/^Added 3 openings: Italian ideas, Caro-Kann sketch/);
   });
 
   it('names a deck from the map first, the Opening tag only when the map has nothing', () => {

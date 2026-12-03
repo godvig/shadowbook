@@ -10,11 +10,13 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 const name = (c: Color) => (c === 'w' ? 'White' : 'Black');
 
 /** "Where your book meets theirs", for both colours. Loads the Library itself when not given one. */
-export function MeetPanel({ opponent, own: given, onTrain, onFill, compact }: {
+export function MeetPanel({ opponent, own: given, onTrain, onFill, onBuild, compact }: {
   opponent: Opponent;
   own?: OwnMoveIndex;
   onTrain(color: Color): void;
   onFill(color: Color, line: string[]): void;
+  /** The first step when the Library is empty. Left out where the page already offers it. */
+  onBuild?(): void;
   compact?: boolean;
 }) {
   const [loaded, setLoaded] = useState<OwnMoveIndex | null>(null);
@@ -33,9 +35,18 @@ export function MeetPanel({ opponent, own: given, onTrain, onFill, compact }: {
     <div className="card meet">
       <h2>Your book vs {opponent.username}'s</h2>
       {empty ? (
-        <p className="small muted">
-          Add your openings in the Library and this shows where {opponent.username}'s real games leave your preparation — and lets you drill exactly the positions they steer into.
-        </p>
+        <>
+          <p className="small muted">
+            Add your openings in the Library and this shows where {opponent.username}'s real games leave your preparation — and lets you train exactly the positions they steer into.
+          </p>
+          {onBuild && (
+            <div className="row">
+              <button className="btn small primary" onClick={onBuild}>
+                Build openings from my games
+              </button>
+            </div>
+          )}
+        </>
       ) : (
         <p className="small muted">Your Library replayed against the moves {opponent.username} actually chooses, weighted by how often.</p>
       )}
@@ -44,7 +55,7 @@ export function MeetPanel({ opponent, own: given, onTrain, onFill, compact }: {
           <div key={r.color} className="meet-col">
             <p className="eyebrow">You as {name(r.color)}</p>
             {!r.size ? (
-              <p className="small muted">No {name(r.color)} repertoire yet.</p>
+              <p className="small muted">No {name(r.color)} openings in your book yet.</p>
             ) : !r.theirGames ? (
               <p className="small muted">No games of theirs with {name(r.color === 'w' ? 'b' : 'w')}.</p>
             ) : (
@@ -67,7 +78,7 @@ export function MeetPanel({ opponent, own: given, onTrain, onFill, compact }: {
                   </ul>
                 )}
                 <button className="btn small" disabled={!prepQueue(r).length} onClick={() => onTrain(r.color)}>
-                  Drill {prepQueue(r).length} position{prepQueue(r).length === 1 ? '' : 's'} they reach
+                  Train {prepQueue(r).length} position{prepQueue(r).length === 1 ? '' : 's'} they reach
                 </button>
               </>
             )}

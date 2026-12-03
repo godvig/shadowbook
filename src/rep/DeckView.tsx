@@ -115,7 +115,7 @@ export function DeckView(props: {
         ) : (
           <input
             className="deck-name"
-            aria-label="Deck name"
+            aria-label="Opening name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             onBlur={() => name.trim() && name.trim() !== deck.name ? props.onUpdate?.({ name: name.trim() }) : setName(deck.name)}
@@ -241,7 +241,7 @@ export function DeckView(props: {
                 </select>
               </label>
               <button className="btn small ghost" onClick={props.onDelete}>
-                Delete deck
+                Delete opening
               </button>
             </div>
           )}
@@ -311,12 +311,12 @@ function MoveKey({ states, view }: { states: Record<CardState, number>; view: 'l
         </span>
       </div>
       {total > 0 && (
-        <div className="key-row" aria-label="Your cards in this deck">
+        <div className="key-row" aria-label="Your moves in this opening">
           <span className="state-pill new">
             <span className="dot new" /> {states.new} not learned yet
           </span>
           <span className="state-pill due">
-            <span className="dot due" /> {states.due} due
+            <span className="dot due" /> {states.due} to review
           </span>
           <span className="state-pill ok">
             <span className="dot ok" /> {states.ok} learned
@@ -326,7 +326,7 @@ function MoveKey({ states, view }: { states: Record<CardState, number>; view: 'l
       <details className="rep-help">
         <summary className="small">More about the marks</summary>
         <ul className="small">
-          <li>The dot after your move is its card, coloured as above.</li>
+          <li>The dot after your move shows how well you know it, coloured as above.</li>
           {view === 'line' ? (
             <li>
               <span className="alt-move">or 3…Nf6</span> is another way the line can go from there. Click it to follow that line.

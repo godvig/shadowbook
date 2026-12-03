@@ -51,18 +51,19 @@ Requires Node 20+. `npm run build` produces a static site in `dist/` that can be
 
 ### Library – train your own openings
 
-Your openings, trained with spaced repetition ([FSRS](https://github.com/open-spaced-repetition/ts-fsrs)) and stored only
-in your browser.
+Your openings, trained with spaced repetition and stored only in your browser. Spaced repetition means each move comes
+back just before you would forget it: soon after a miss, further apart each time you get it right. The scheduling is
+[FSRS](https://github.com/open-spaced-repetition/ts-fsrs), a modern open-source scheduler.
 
-- **Build decks from your own games** – type your chess.com or Lichess username and Shadowbook turns what you actually
-  play into decks, one per opening, with how often you played each move and how you scored with it. Fix a move before it
-  becomes a card.
-- **Import a Lichess study or a PGN** – one deck per chapter, with its notes, move signs and arrows. Importing it again
-  adds what is new and never overwrites your own changes.
+- **Build openings from your own games** – type your chess.com or Lichess username and Shadowbook turns what you
+  actually play into openings, with how often you played each move and how you scored with it. Fix a move before you
+  start learning it.
+- **Import a Lichess study or a PGN** – one opening per chapter, with its notes, move signs and arrows. Importing it
+  again adds what is new and never overwrites your own changes.
 - **Eight starter openings** – four for White, four for Black, every move with the idea behind it.
-- **A workbench for each deck** – play moves on the board for either side, add signs (`!`, `?!` …), notes and arrows,
+- **A workbench for each opening** – play moves on the board for either side, add signs (`!`, `?!` …), notes and arrows,
   and choose your main move.
-- **Your book vs theirs** – before a game, see where your repertoire meets a scouted opponent's openings and drill those
+- **Your book vs theirs** – before a game, see where your book meets a scouted opponent's openings and train those
   positions.
 
 ### Shadowbook Live – the World Championship match hub

@@ -12,10 +12,10 @@ import type { Card, Color, LibraryData } from './model/types';
 export type AddPanel = 'games' | 'study' | 'pgn' | 'board' | 'backup';
 
 const CHOICES: { id: AddPanel; title: string; text: string }[] = [
-  { id: 'games', title: 'Build decks from your games', text: 'From what you play on chess.com or Lichess. No study needed.' },
-  { id: 'study', title: 'Import a Lichess study', text: 'Each chapter becomes a deck, with its notes and arrows.' },
+  { id: 'games', title: 'Build openings from your games', text: 'From what you play on chess.com or Lichess. No study needed.' },
+  { id: 'study', title: 'Import a Lichess study', text: 'Each chapter becomes an opening, with its notes and arrows.' },
   { id: 'pgn', title: 'Paste PGN', text: 'One or more games with variations.' },
-  { id: 'board', title: 'Start on the board', text: 'An empty deck you fill by playing moves.' },
+  { id: 'board', title: 'Start on the board', text: 'An empty opening you fill by playing moves.' },
   { id: 'backup', title: 'Restore a backup', text: 'A file from "Download backup".' },
 ];
 
@@ -109,8 +109,8 @@ export function AddDialog(props: {
           }}
         >
           <p className="muted small">
-            Paste a link to a public or unlisted study, or to one chapter. Each chapter becomes a deck, White or Black by its board orientation. Importing the same
-            study again updates those decks and never removes your moves.
+            Paste a link to a public or unlisted study, or to one chapter. Each chapter becomes an opening, White or Black by its board orientation. Importing the same
+            study again updates those openings and never removes your moves.
           </p>
           <input value={study} onChange={(e) => setStudy(e.target.value)} placeholder="https://lichess.org/study/…" aria-label="Lichess study link" />
           <button className="btn" disabled={!study.trim() || busy}>
@@ -121,7 +121,7 @@ export function AddDialog(props: {
 
       {panel === 'pgn' && (
         <div>
-          <p className="muted small">Each game becomes a deck; every variation, comment, sign and arrow is kept.</p>
+          <p className="muted small">Each game becomes an opening; every variation, comment, sign and arrow is kept.</p>
           <textarea className="rep-pgn" value={pgn} onChange={(e) => setPgn(e.target.value)} placeholder={'1. e4 e5 2. Nf3 Nc6 3. Bb5 (3. Bc4 Bc5 4. c3) 3... a6 *'} rows={6} aria-label="PGN" />
           <div className="row">
             <label className="rep-check">
@@ -147,13 +147,13 @@ export function AddDialog(props: {
 
       {panel === 'board' && (
         <div>
-          <p className="muted small">Start an empty deck and add moves by playing them, for both sides.</p>
+          <p className="muted small">Start an empty opening and add moves by playing them, for both sides.</p>
           <div className="row">
             <button className="btn" onClick={() => props.onNewDeck('w')}>
-              New White deck
+              New White opening
             </button>
             <button className="btn" onClick={() => props.onNewDeck('b')}>
-              New Black deck
+              New Black opening
             </button>
           </div>
         </div>
@@ -172,9 +172,9 @@ export function AddDialog(props: {
               if (!f) return;
               try {
                 const b = parseBackup(await f.text());
-                if (props.lib.decks.length && !window.confirm(`Replace your library (${props.lib.decks.length} decks) with this backup (${b.decks.length} decks)? This cannot be undone.`)) return;
+                if (props.lib.decks.length && !window.confirm(`Replace your library (${props.lib.decks.length} openings) with this backup (${b.decks.length} openings)? This cannot be undone.`)) return;
                 await props.onRestore(b);
-                setNotes([`Restored ${b.decks.length} deck${b.decks.length === 1 ? '' : 's'} with ${b.cards.length} positions.`]);
+                setNotes([`Restored ${b.decks.length} opening${b.decks.length === 1 ? '' : 's'} with ${b.cards.length} of your moves.`]);
               } catch (err) {
                 setNotes([err instanceof Error ? err.message : 'Could not read that file.']);
               }

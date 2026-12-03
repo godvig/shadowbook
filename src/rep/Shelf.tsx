@@ -79,26 +79,22 @@ export function Shelf(props: {
       {empty ? (
         <div className="card shelf-welcome">
           <h2>Start your library</h2>
-          <p>Shadowbook trains the openings you play with spaced repetition. The quickest start: build decks from the games you have already played.</p>
+          <p>Your library holds the openings you play and brings each of your moves back just before you would forget it.</p>
           <div className="row">
             <button className="btn primary" onClick={() => props.onAdd('games')}>
-              Build decks from my games
-            </button>
-            <button className="btn" onClick={() => props.onAdd()}>
-              Other ways to add
+              Build openings from my games
             </button>
           </div>
-          <p className="muted small">New to openings? Pick a classic below; every move of yours comes with the idea behind it.</p>
         </div>
       ) : (
         <>
-          <div className="row shelf-filter" role="group" aria-label="Show decks for">
+          <div className="row shelf-filter" role="group" aria-label="Show openings for">
             {(['all', 'w', 'b'] as const).map((f) => (
               <button key={f} className={`btn small${filter === f ? ' on' : ''}`} aria-pressed={filter === f} onClick={() => setFilter(f)}>
                 {f === 'all' ? 'All' : colorName(f)}
               </button>
             ))}
-            <span className="muted small">Most due first</span>
+            <span className="muted small">Most waiting first</span>
           </div>
           <ul className="shelf-grid">
             {ordered.slice(0, shown).map((d) => (
@@ -115,7 +111,7 @@ export function Shelf(props: {
                   <span style={{ width: `${d.total ? (100 * d.learned) / d.total : 0}%` }} />
                 </div>
                 <p className="small">
-                  {d.total ? Math.round((100 * d.learned) / d.total) : 0}% learned · <b>{d.due}</b> due
+                  {d.total ? Math.round((100 * d.learned) / d.total) : 0}% learned · <b>{d.due}</b> to review
                 </p>
                 <div className="row">
                   <button className={`btn small${d.due ? ' primary' : ''}`} disabled={!d.due} onClick={() => props.onTrain(d.deck.id)}>

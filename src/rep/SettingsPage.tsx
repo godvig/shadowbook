@@ -43,15 +43,15 @@ export function SettingsPage(props: {
             New moves per day <b>{s.newPerDay}</b>
           </span>
           <input type="range" min={5} max={50} step={1} value={s.newPerDay} onChange={(e) => props.onSettings({ newPerDay: Number(e.target.value) })} />
-          <span className="muted small">How many moves you have not trained before are taught each day, across all decks.</span>
+          <span className="muted small">How many moves you have not trained before are taught each day, across all openings.</span>
         </label>
         <label className="setting">
           <span>
-            Target retention <b>{pct}%</b>
+            How much you want to remember <b>{pct}%</b>
           </span>
           <input type="range" min={80} max={95} step={1} value={pct} onChange={(e) => props.onSettings({ retention: Number(e.target.value) / 100 })} />
           <span className="muted small">
-            How often you should still know a move when it comes back. Higher means more reviews. A change applies from each move's next review.
+            90% means you get about 9 of 10 right when a move comes back. Higher means more reviews. A change applies from each move's next review.
           </span>
         </label>
       </section>
@@ -64,7 +64,7 @@ export function SettingsPage(props: {
             <input type="radio" name="mode" checked={s.mode === 'lines'} onChange={() => props.onSettings({ mode: 'lines' })} /> Full lines: play each line from the start
           </label>
           <label className="rep-check">
-            <input type="radio" name="mode" checked={s.mode === 'positions'} onChange={() => props.onSettings({ mode: 'positions' })} /> Positions: go straight to the moves that are due
+            <input type="radio" name="mode" checked={s.mode === 'positions'} onChange={() => props.onSettings({ mode: 'positions' })} /> Positions: go straight to the moves to review
           </label>
           <span className="muted small">The switch beside the board changes the same setting.</span>
         </fieldset>
@@ -92,7 +92,7 @@ export function SettingsPage(props: {
 
       <section className="card settings-card">
         <h2>Your data</h2>
-        <p className="muted small">The library lives in this browser only. A backup holds every deck, your progress and your settings.</p>
+        <p className="muted small">The library lives in this browser only. A backup holds every opening, your progress and your settings.</p>
         <div className="row">
           <button className="btn" onClick={props.onBackup}>
             Download backup
@@ -108,9 +108,9 @@ export function SettingsPage(props: {
                 if (!f) return;
                 try {
                   const b = parseBackup(await f.text());
-                  if (props.decks.length && !window.confirm(`Replace your library (${props.decks.length} decks) with this backup (${b.decks.length} decks)? This cannot be undone.`)) return;
+                  if (props.decks.length && !window.confirm(`Replace your library (${props.decks.length} openings) with this backup (${b.decks.length} openings)? This cannot be undone.`)) return;
                   await props.onRestore(b);
-                  setNote(`Restored ${b.decks.length} deck${b.decks.length === 1 ? '' : 's'} with ${b.cards.length} positions.`);
+                  setNote(`Restored ${b.decks.length} opening${b.decks.length === 1 ? '' : 's'} with ${b.cards.length} of your moves.`);
                 } catch (err) {
                   setNote(err instanceof Error ? err.message : 'Could not read that file.');
                 }
@@ -120,9 +120,9 @@ export function SettingsPage(props: {
         </div>
         {props.decks.length > 0 && (
           <div className="setting">
-            <span>Reset progress for a deck</span>
+            <span>Reset progress for an opening</span>
             <div className="row">
-              <select value={resetId} onChange={(e) => setResetId(e.target.value)} aria-label="Deck to reset">
+              <select value={resetId} onChange={(e) => setResetId(e.target.value)} aria-label="Opening to reset">
                 {props.decks.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.name}
@@ -140,7 +140,7 @@ export function SettingsPage(props: {
                 Reset progress
               </button>
             </div>
-            <span className="muted small">Its moves become new again, to be learned from the start. The deck and its moves stay.</span>
+            <span className="muted small">Its moves become new again, to be learned from the start. The opening and its moves stay.</span>
           </div>
         )}
         {note && (
