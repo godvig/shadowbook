@@ -72,9 +72,17 @@ function gamesFromPgn(file, only) {
 }
 
 /** Every position of the main line, start included, without repeats; checkmate and stalemate need no engine. */
+/** As withoutComments in src/live/match.ts: chess.js refuses two {comments} in a row, which broadcasts write. */
+const withoutComments = (pgn) =>
+  pgn
+    .split('\n')
+    .map((line) => (/^\[.*\]\s*$/.test(line) ? line : line.replace(/\{[^}]*\}/g, ' ')))
+    .join('\n')
+    .replace(/\{[^}]*\}/g, ' ');
+
 function positionsOf(pgn) {
   const chess = new Chess();
-  chess.loadPgn(pgn);
+  chess.loadPgn(withoutComments(pgn));
   const replay = new Chess();
   const fens = [replay.fen()];
   for (const m of chess.history()) {
@@ -186,7 +194,15 @@ async function main() {
   const todo = games
     .filter((g) => !o.games || o.games.has(g.id))
     // A finished game always has moves; an empty PGN would only write a file for the start position.
-    .filter((g) => positionsOf(g.pgn).length > 1)
+    // One game that cannot be read must not stop the others: say which one and go on.
+    .filter((g) => {
+      try {
+        return positionsOf(g.pgn).length > 1;
+      } catch (e) {
+        console.log(`::warning::Game ${g.id} skipped, its PGN could not be read: ${e.message}`);
+        return false;
+      }
+    })
     .filter((g) => o.force || !existsSync(join(outDir, `game-${g.id}.json`)));
   if (!todo.length) return console.log(`Nothing to do: ${games.length} finished game(s), all have a file. Use --force to redo.`);
   const enginePath = o.engine ?? systemStockfish();
