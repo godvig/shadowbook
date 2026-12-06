@@ -116,3 +116,16 @@ describe('board keys', () => {
     expect(stepKey(' ', 2, 10)).toBeUndefined();
   });
 });
+
+describe('sanMoves with broadcast comments', () => {
+  const head = '[Event "FIDE World Championship 2026"]\n[White "Gukesh D"]\n[Black "Sindarov, Javokhir"]\n[Result "1/2-1/2"]\n\n';
+
+  it('reads a game where an operator note follows a clock comment', () => {
+    const pgn = `${head}1. e4 { [%clk 1:59:58] } e5 { [%clk 1:59:51] } 2. Nf3 { [%clk 1:59:40] } { Draw offered } Nc6 { [%clk 1:58:02] }\n{ Game drawn\nby agreement } 1/2-1/2`;
+    expect(sanMoves(pgn)).toEqual(['e4', 'e5', 'Nf3', 'Nc6']);
+  });
+
+  it('keeps reading ordinary games the same way', () => {
+    expect(sanMoves(`${head}1. d4 { [%clk 2:00:00] } Nf6 2. c4 1/2-1/2`)).toEqual(['d4', 'Nf6', 'c4']);
+  });
+});

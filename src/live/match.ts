@@ -46,12 +46,25 @@ export function percentages(votes: Partial<Record<Pick, number>>): Record<Pick, 
   return { gukesh: pct(votes.gukesh), draw: pct(votes.draw), sindarov: pct(votes.sindarov) };
 }
 
+/**
+ * The PGN with every {comment} taken out of the move text; header lines are kept as they are.
+ * chess.js refuses two comments in a row ("12. Nf3 { [%clk 1:02:03] } { White offers a draw }"), which a
+ * broadcast writes as soon as an operator adds a note, and then the whole game would read as having no moves.
+ */
+export function withoutComments(pgn: string): string {
+  return pgn
+    .split('\n')
+    .map((line) => (/^\[.*\]\s*$/.test(line) ? line : line.replace(/\{[^}]*\}/g, ' ')))
+    .join('\n')
+    .replace(/\{[^}]*\}/g, ' ');
+}
+
 /** SAN moves of a PGN, tolerant of headers, comments and results. */
 export function sanMoves(pgn: string): string[] {
   if (!pgn.trim()) return [];
   const chess = new Chess();
   try {
-    chess.loadPgn(pgn);
+    chess.loadPgn(withoutComments(pgn));
   } catch {
     return [];
   }
