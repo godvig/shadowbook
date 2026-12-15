@@ -8,7 +8,7 @@ import { availablePresets, bookExit, loadPreset, type PresetId } from '../lib/pr
 import { SourceError } from '../lib/sources';
 import * as api from '../live/api';
 import { completeLogin, getToken, isOAuthReturn, login, logout } from '../live/lichessAuth';
-import { clocksAt, countdown, pointsFor, fmtScore, isOpen, matchScore, moveLabel, nextGame, percentages, positionAt, sanMoves, stepKey, winnerOf } from '../live/match';
+import { championOf, clocksAt, countdown, pointsFor, fmtScore, isOpen, matchScore, moveLabel, nextGame, percentages, positionAt, sanMoves, stepKey, winnerOf } from '../live/match';
 import { NAMES, type Finalist, type LiveGame, type Me, type Message, type Pick, type SyncSettings } from '../live/types';
 import type { Color } from '../lib/types';
 import type { GameSettings } from './Game';
@@ -164,6 +164,7 @@ export function Match({
   const score = matchScore(games);
   const next = nextGame(games, now);
   const played = games.filter((g) => g.status === 'finished').length;
+  const champion = championOf(score, matchWinner);
   const live = games.find((g) => g.status === 'live') ?? null;
 
   // Start a sparring game from a match game: the moves up to where it left the bot's pre-match book
@@ -356,6 +357,12 @@ export function Match({
             <use href="#lv-pawn" fill="url(#lv-body)" stroke="#F2B544" strokeOpacity="0.35" strokeWidth="0.6" />
           </g>
         </svg>
+        {champion && (
+          <div className={`lv-champion ${champion === 'gukesh' ? 'gold' : 'blue'}`} role="status">
+            <p className="lv-champion-eyebrow">New world champion</p>
+            <p className="lv-champion-name">{NAMES[champion]}</p>
+          </div>
+        )}
         <div className="lv-side lv-left">
           <p className="lv-eyebrow">Geneva · {next ? `${next.label} next` : played ? `${played} of 14 played` : '14 games'}</p>
           <h1 className="lv-name gold">Gukesh</h1>
