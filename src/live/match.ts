@@ -11,6 +11,14 @@ export function winnerOf(g: { result: LiveGame['result']; white: LiveGame['white
 }
 
 /** Match score; a draw is half a point each. */
+/** The new world champion: the result the admin set, or whoever has clinched the 14 games (7½ points). */
+export function championOf(score: Record<Finalist, number>, declared: Finalist | null): Finalist | null {
+  if (declared) return declared;
+  if (score.gukesh > 7) return 'gukesh';
+  if (score.sindarov > 7) return 'sindarov';
+  return null;
+}
+
 export function matchScore(games: LiveGame[]): Record<Finalist, number> {
   const s = { gukesh: 0, sindarov: 0 };
   for (const g of games) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { callLabel, communityCall, countdown, stepKey, fmtScore, isOpen, matchScore, moveLabel, nextGame, percentages, pointsFor, positionAt, sanMoves, winnerOf } from './match';
+import { callLabel, championOf, communityCall, countdown, stepKey, fmtScore, isOpen, matchScore, moveLabel, nextGame, percentages, pointsFor, positionAt, sanMoves, winnerOf } from './match';
 import { base64url, challengeFor } from './lichessAuth';
 import type { LiveGame } from './types';
 
@@ -127,5 +127,19 @@ describe('sanMoves with broadcast comments', () => {
 
   it('keeps reading ordinary games the same way', () => {
     expect(sanMoves(`${head}1. d4 { [%clk 2:00:00] } Nf6 2. c4 1/2-1/2`)).toEqual(['d4', 'Nf6', 'c4']);
+  });
+});
+
+describe('championOf', () => {
+  it('is nobody until someone has 7½ points', () => {
+    expect(championOf({ gukesh: 6.5, sindarov: 7 }, null)).toBeNull();
+    expect(championOf({ gukesh: 7, sindarov: 7 }, null)).toBeNull();
+  });
+  it('is whoever passes 7 points', () => {
+    expect(championOf({ gukesh: 5.5, sindarov: 7.5 }, null)).toBe('sindarov');
+    expect(championOf({ gukesh: 8, sindarov: 6 }, null)).toBe('gukesh');
+  });
+  it('follows the result the admin set, as after a tiebreak', () => {
+    expect(championOf({ gukesh: 7, sindarov: 7 }, 'gukesh')).toBe('gukesh');
   });
 });
