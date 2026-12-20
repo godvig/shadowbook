@@ -48,10 +48,13 @@ a:hover { color: #ffd27a; }
 
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
 .card + .card { margin-top: 16px; }
+/* Grid and flex containers space their cards with gap, so stacked-card margin must not shift the second card down. */
+:is(.grid2, .row, .split, .shelf-grid, .starter-row, .insight-list) > .card + .card { margin-top: 0; }
 .eyebrow { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin: 0 0 10px; }
 
 /* Controls */
 button, input, select { font: inherit; color: inherit; }
+input[type='checkbox'], input[type='radio'], input[type='range'] { accent-color: var(--gold); }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 18px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--panel-2); color: var(--text); cursor: pointer; text-decoration: none; font-weight: 500; }
 .btn:hover:not(:disabled) { border-color: #5a6170; }
 .btn:disabled { opacity: .5; cursor: default; }
@@ -64,7 +67,7 @@ button, input, select { font: inherit; color: inherit; }
 .input, select.input { min-height: 46px; background: var(--panel); border: 1px solid var(--line-2); border-radius: 10px; padding: 10px 14px; }
 .input:focus, .btn:focus-visible, select:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .seg { display: inline-flex; background: var(--panel-2); border-radius: 10px; padding: 4px; gap: 2px; }
-.seg button { border: 0; background: transparent; color: #b4bac4; padding: 8px 14px; border-radius: 7px; cursor: pointer; min-height: 36px; }
+.seg button { border: 0; background: transparent; color: #b4bac4; padding: 8px 14px; border-radius: 7px; cursor: pointer; min-height: 44px; }
 .seg button[aria-pressed='true'] { background: #3a404c; color: #fff; font-weight: 600; }
 
 /* Bars & stats */
@@ -150,7 +153,6 @@ cg-board square.check { background: radial-gradient(ellipse at center, rgba(255,
 .tabs { display: flex; gap: 4px; margin-left: 12px; }
 .tabs button { min-height: 40px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font: 500 15px Inter, system-ui, sans-serif; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 .tabs button.on { color: var(--text); border-bottom-color: var(--gold); }
-.live-pill { font: 600 10px 'JetBrains Mono', monospace; text-transform: uppercase; background: var(--coral); color: var(--gold-ink); border-radius: 4px; padding: 1px 5px; }
 
 @media (max-width: 560px) { .topbar { flex-wrap: wrap; row-gap: 4px; } .tabs { margin-left: 0; order: 3; width: 100%; } }
 

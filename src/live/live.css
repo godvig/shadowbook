@@ -52,6 +52,8 @@
 .lv-strip li.live { border: 2px solid var(--lv-coral); color: var(--lv-coral); }
 
 .lv-notice { margin: 0; padding: 12px 16px; border-radius: 8px; border: 1px dashed var(--lv-line2); color: var(--lv-text2); font-size: 15px; }
+.lv-failed { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.lv-failed p { margin: 0; }
 .lv-account { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; color: var(--lv-text2); font-size: 15px; }
 .lv-chip { font: 600 11px var(--lv-mono); text-transform: uppercase; background: var(--lv-coral); color: var(--lv-gold-ink); border-radius: 4px; padding: 2px 6px; }
 

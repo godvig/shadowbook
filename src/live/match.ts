@@ -160,3 +160,10 @@ export function callLabel(c: CommunityCall): string {
   if (c.kind === 'few') return n;
   return `${c.lead === 'split' ? 'Split' : c.lead === 'draw' ? 'Draw' : NAMES[c.lead]} · ${n}`;
 }
+
+/** Where loading the match data stands: still waiting, failed (or timed out), or ready to show. */
+export type LoadState = 'loading' | 'failed' | 'ready';
+export function loadState(loaded: boolean, offline: boolean): LoadState {
+  if (!loaded) return 'loading';
+  return offline ? 'failed' : 'ready';
+}

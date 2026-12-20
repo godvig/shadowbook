@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { callLabel, championOf, communityCall, countdown, stepKey, fmtScore, isOpen, matchScore, moveLabel, nextGame, percentages, pointsFor, positionAt, sanMoves, winnerOf } from './match';
+import { callLabel, championOf, loadState, communityCall, countdown, stepKey, fmtScore, isOpen, matchScore, moveLabel, nextGame, percentages, pointsFor, positionAt, sanMoves, winnerOf } from './match';
 import { base64url, challengeFor } from './lichessAuth';
 import type { LiveGame } from './types';
 
@@ -141,5 +141,14 @@ describe('championOf', () => {
   });
   it('follows the result the admin set, as after a tiebreak', () => {
     expect(championOf({ gukesh: 7, sindarov: 7 }, 'gukesh')).toBe('gukesh');
+  });
+});
+
+describe('load state', () => {
+  it('waits, then shows the data or says it failed', () => {
+    expect(loadState(false, false)).toBe('loading');
+    expect(loadState(false, true)).toBe('loading');
+    expect(loadState(true, false)).toBe('ready');
+    expect(loadState(true, true)).toBe('failed');
   });
 });
