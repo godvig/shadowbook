@@ -10,7 +10,7 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 const name = (c: Color) => (c === 'w' ? 'White' : 'Black');
 
 /** "Where your book meets theirs", for both colours. Loads the Library itself when not given one. */
-export function MeetPanel({ opponent, own: given, onTrain, onFill, onBuild, compact }: {
+export function MeetPanel({ opponent, own: given, onTrain, onFill, onBuild, compact, hideWhenEmpty, className }: {
   opponent: Opponent;
   own?: OwnMoveIndex;
   onTrain(color: Color): void;
@@ -18,6 +18,9 @@ export function MeetPanel({ opponent, own: given, onTrain, onFill, onBuild, comp
   /** The first step when the Library is empty. Left out where the page already offers it. */
   onBuild?(): void;
   compact?: boolean;
+  /** Show nothing while your book is empty, where the page already says how to start one. */
+  hideWhenEmpty?: boolean;
+  className?: string;
 }) {
   const [loaded, setLoaded] = useState<OwnMoveIndex | null>(null);
   useEffect(() => {
@@ -30,9 +33,10 @@ export function MeetPanel({ opponent, own: given, onTrain, onFill, onBuild, comp
   const reports = useMemo(() => (own ? (['w', 'b'] as Color[]).map((c) => meet(own, opponent.book, c, opponent.bookPlies)) : []), [own, opponent]);
   if (!own) return null;
   const empty = reports.every((r) => !r.size);
+  if (empty && hideWhenEmpty) return null;
 
   return (
-    <div className="card meet">
+    <div className={`card meet${className ? ` ${className}` : ''}`}>
       <h2>Your book vs {opponent.username}'s</h2>
       {empty ? (
         <>

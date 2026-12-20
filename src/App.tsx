@@ -104,7 +104,7 @@ export default function App() {
             Spar
           </button>
           <button className={view.name === 'match' ? 'on' : ''} aria-current={view.name === 'match' ? 'page' : undefined} onClick={() => setView({ name: 'match' })}>
-            Match <span className="live-pill">Live</span>
+            Match
           </button>
           <button
             className={view.name === 'library' ? 'on' : ''}

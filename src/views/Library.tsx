@@ -658,6 +658,8 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
         />
         {opponent && (
           <MeetPanel
+            className="shelf-meet"
+            hideWhenEmpty
             opponent={opponent}
             own={own}
             onTrain={(c) => {

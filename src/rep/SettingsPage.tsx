@@ -65,16 +65,16 @@ export function SettingsPage(props: {
         <fieldset className="setting">
           <legend>Mode</legend>
           <label className="rep-check">
-            <input type="radio" name="mode" checked={s.mode === 'lines'} onChange={() => props.onSettings({ mode: 'lines' })} /> Full lines: play each line from the start
+            <input type="radio" name="mode" checked={s.mode === 'lines'} onChange={() => props.onSettings({ mode: 'lines' })} /> <span>Full lines: play each line from the start</span>
           </label>
           <label className="rep-check">
-            <input type="radio" name="mode" checked={s.mode === 'positions'} onChange={() => props.onSettings({ mode: 'positions' })} /> Positions: go straight to the moves to review
+            <input type="radio" name="mode" checked={s.mode === 'positions'} onChange={() => props.onSettings({ mode: 'positions' })} /> <span>Positions: go straight to the moves to review</span>
           </label>
           <span className="muted small">The switch beside the board changes the same setting.</span>
         </fieldset>
         <label className="setting">
           <span>Speed of the opponent's moves</span>
-          <select value={SPEEDS.reduce((a, b) => (Math.abs(b.ms - s.autoplayMs) < Math.abs(a.ms - s.autoplayMs) ? b : a)).ms} onChange={(e) => props.onSettings({ autoplayMs: Number(e.target.value) })}>
+          <select className="input" value={SPEEDS.reduce((a, b) => (Math.abs(b.ms - s.autoplayMs) < Math.abs(a.ms - s.autoplayMs) ? b : a)).ms} onChange={(e) => props.onSettings({ autoplayMs: Number(e.target.value) })}>
             {SPEEDS.map((x) => (
               <option key={x.ms} value={x.ms}>
                 {x.label}
@@ -83,14 +83,14 @@ export function SettingsPage(props: {
           </select>
         </label>
         <label className="rep-check">
-          <input type="checkbox" checked={s.pauseAfterMove} onChange={(e) => props.onSettings({ pauseAfterMove: e.target.checked })} /> Pause after each move
+          <input type="checkbox" checked={s.pauseAfterMove} onChange={(e) => props.onSettings({ pauseAfterMove: e.target.checked })} /> <span>Pause after each move</span>
         </label>
         <label className="rep-check">
-          <input type="checkbox" checked={s.showBookMoves} onChange={(e) => props.onSettings({ showBookMoves: e.target.checked })} /> Show my other book moves
+          <input type="checkbox" checked={s.showBookMoves} onChange={(e) => props.onSettings({ showBookMoves: e.target.checked })} /> <span>Show my other book moves</span>
         </label>
         <label className="rep-check">
-          <input type="checkbox" checked={s.engine} onChange={(e) => props.onSettings({ engine: e.target.checked })} /> Stockfish's recommendation, in training and Insights (asks Lichess,
-          sends only the position)
+          <input type="checkbox" checked={s.engine} onChange={(e) => props.onSettings({ engine: e.target.checked })} />{' '}
+          <span>Stockfish's recommendation, in training and Insights (asks Lichess, sends only the position)</span>
         </label>
       </section>
 
@@ -129,7 +129,7 @@ export function SettingsPage(props: {
           <div className="setting">
             <span>Reset progress for an opening</span>
             <div className="row">
-              <select value={resetId} onChange={(e) => setResetId(e.target.value)} aria-label="Opening to reset">
+              <select className="input" value={resetId} onChange={(e) => setResetId(e.target.value)} aria-label="Opening to reset">
                 {props.decks.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.name}
@@ -186,11 +186,11 @@ function You() {
             setEditing(false);
           }}
         >
-          <select value={site} onChange={(e) => setSite(e.target.value as Identity['site'])} aria-label="Site">
+          <select className="input" value={site} onChange={(e) => setSite(e.target.value as Identity['site'])} aria-label="Site">
             <option value="chesscom">chess.com</option>
             <option value="lichess">Lichess</option>
           </select>
-          <input value={username} onChange={(e) => setUsername(e.target.value)} aria-label="Username" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+          <input className="input" value={username} onChange={(e) => setUsername(e.target.value)} aria-label="Username" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
           <button className="btn" disabled={!username.trim()}>
             Save
           </button>

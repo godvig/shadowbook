@@ -8,7 +8,7 @@ import { availablePresets, bookExit, loadPreset, type PresetId } from '../lib/pr
 import { SourceError } from '../lib/sources';
 import * as api from '../live/api';
 import { completeLogin, getToken, isOAuthReturn, login, logout } from '../live/lichessAuth';
-import { championOf, clocksAt, countdown, pointsFor, fmtScore, isOpen, matchScore, moveLabel, nextGame, percentages, positionAt, sanMoves, stepKey, winnerOf } from '../live/match';
+import { championOf, clocksAt, countdown, pointsFor, fmtScore, isOpen, loadState, matchScore, moveLabel, nextGame, percentages, positionAt, sanMoves, stepKey, winnerOf } from '../live/match';
 import { NAMES, type Finalist, type LiveGame, type Me, type Message, type Pick, type SyncSettings } from '../live/types';
 import type { Color } from '../lib/types';
 import type { GameSettings } from './Game';
@@ -71,6 +71,8 @@ export function Match({
   const [me, setMe] = useState<Me | null>(null);
   const [offline, setOffline] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  // Bumped by "Try again" to fetch the games and messages once more.
+  const [attempt, setAttempt] = useState(0);
   const [notice, setNotice] = useState('');
   const [presets, setPresets] = useState<PresetId[]>([]);
 
@@ -118,16 +120,43 @@ export function Match({
   }, []);
 
   useEffect(() => {
-    const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 12_000));
+    let current = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    setOffline(false);
+    setLoaded(false);
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('timeout')), 12_000);
+    });
     Promise.race([Promise.all([api.loadGames(), api.loadMessages()]), timeout])
       .then(([g, m]) => {
+        if (!current) return;
         setGames(g);
         setMessages(m);
         if (!g.length) setOffline(true);
       })
-      .catch(() => setOffline(true))
-      .finally(() => setLoaded(true));
-    api.loadReactions().then(setReactions);
+      .catch(() => current && setOffline(true))
+      .finally(() => {
+        clearTimeout(timer);
+        if (current) setLoaded(true);
+      });
+    api.loadReactions().then((r) => current && setReactions(r)).catch(() => {});
+    if (attempt) refreshStats();
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [attempt, refreshStats]);
+  const status = loadState(loaded, offline);
+  const failedNote = (
+    <div className="lv-notice lv-failed" role="alert">
+      <p>The match data could not be fetched. Check your connection and try again.</p>
+      <button className="lv-btn ghost" onClick={() => setAttempt((n) => n + 1)}>
+        Try again
+      </button>
+    </div>
+  );
+
+  useEffect(() => {
     refreshStats();
     const poll = setInterval(refreshStats, 20_000);
     const ch = api.supabase
@@ -297,7 +326,13 @@ export function Match({
           </Suspense>
         ) : (
           <div className="lv-card">
-            <p className="lv-muted">{loaded ? `There is no game ${reviewId} yet.` : 'Loading the game…'}</p>
+            {status === 'failed' ? (
+              failedNote
+            ) : (
+              <p className="lv-muted" role="status">
+                {status === 'loading' ? 'Loading the game…' : `There is no game ${reviewId} yet.`}
+              </p>
+            )}
             <button className="lv-link" onClick={leaveReview}>
               ← Match hub
             </button>
@@ -367,13 +402,13 @@ export function Match({
           <p className="lv-eyebrow">Geneva · {next ? `${next.label} next` : played ? `${played} of 14 played` : '14 games'}</p>
           <h1 className="lv-name gold">Gukesh</h1>
           <PlayerMark tone="gold" initials="GD" country="IND" label="Gukesh Dommaraju, India" bands={['#ff9933', '#ffffff', '#138808']} />
-          <span className="lv-score">{fmtScore(score.gukesh)}</span>
+          <span className="lv-score">{status === 'ready' ? fmtScore(score.gukesh) : '–'}</span>
         </div>
         <div className="lv-side lv-right">
           <p className="lv-eyebrow">World Championship 2026</p>
           <h1 className="lv-name blue">Sindarov</h1>
           <PlayerMark tone="blue" initials="JS" country="UZB" label="Javokhir Sindarov, Uzbekistan" bands={['#0099b5', '#ffffff', '#1eb53a']} />
-          <span className="lv-score">{fmtScore(score.sindarov)}</span>
+          <span className="lv-score">{status === 'ready' ? fmtScore(score.sindarov) : '–'}</span>
         </div>
         <div className="lv-cta">
           <a className="lv-btn gold" href="#predict">
@@ -405,9 +440,9 @@ export function Match({
         })}
       </ol>
 
-      {played === 0 && <BeforeTheMatch />}
+      {status === 'failed' && failedNote}
+      {status === 'ready' && played === 0 && <BeforeTheMatch />}
 
-      {offline && <p className="lv-notice">Live data is not connected yet. Results, predictions and the chat appear here once the match hub is online.</p>}
       {notice && (
         <p className="lv-notice" role="alert">
           {notice}
