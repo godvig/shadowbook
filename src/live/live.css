@@ -162,7 +162,7 @@
 .acct-menu button:hover, .acct-menu button:focus-visible { background: var(--panel-2); }
 .acct-menu .acct-out { border-top: 1px solid var(--line); border-radius: 0 0 6px 6px; margin-top: 4px; }
 .acct-menu .danger { color: var(--coral-text); }
-/* Phones: keep the login on the first row, top right; the GitHub link and the alpha tag make room, on the match view only. */
+/* Phones: keep the login on the first row, top right; the GitHub link and the beta tag make room, on the match view only. */
 @media (max-width: 560px) {
   .topbar:has(.topbar-account) a.gh, .topbar:has(.topbar-account) .tag { display: none; }
   .acct-login, .acct-toggle { min-height: 36px; padding: 0 10px; font-size: 13px; }

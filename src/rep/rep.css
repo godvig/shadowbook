@@ -255,6 +255,11 @@ body[data-view="library"] .footer { display: none; }
 .file-btn { position: relative; overflow: hidden; }
 .file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .file-btn:focus-within { outline: 2px solid var(--gold); outline-offset: 2px; }
+/* Resetting progress cannot be undone, so it sits in its own card with a warning colour, away from backup and restore. */
+.settings-danger { border-color: #5a3326; }
+.settings-danger .row { margin-top: 12px; }
+.btn.danger { color: var(--coral-text); border-color: #7a4434; }
+.btn.danger:hover:not(:disabled) { border-color: var(--coral); }
 
 .progress-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 12px 0 16px; }
 .progress-tiles > .card.tile { margin: 0; }

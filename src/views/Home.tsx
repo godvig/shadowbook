@@ -16,6 +16,9 @@ export function Home({ onScouted, onLibrary }: { onScouted: (o: Opponent) => voi
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState('');
   const [error, setError] = useState('');
+  // Sending the form without a username: said beside the field instead of greying out the button.
+  const [missing, setMissing] = useState(false);
+  const userField = useRef<HTMLInputElement>(null);
   const [recent, setRecent] = useState<{ site: Site; username: string }[]>([]);
   const file = useRef<HTMLInputElement>(null);
   const abort = useRef<AbortController | null>(null);
@@ -80,10 +83,15 @@ export function Home({ onScouted, onLibrary }: { onScouted: (o: Opponent) => voi
             style={{ marginTop: 22 }}
             onSubmit={(e) => {
               e.preventDefault();
+              if (!username.trim()) {
+                setMissing(true);
+                userField.current?.focus();
+                return;
+              }
               run(site, username);
             }}
           >
-            <div className="row" style={{ alignItems: 'flex-end' }}>
+            <div className="row" style={{ alignItems: 'flex-start' }}>
               <div className="field">
                 <label htmlFor="site">Site</label>
                 <select id="site" className="input" value={site} onChange={(e) => setSite(e.target.value as 'chess.com' | 'lichess')}>
@@ -93,19 +101,39 @@ export function Home({ onScouted, onLibrary }: { onScouted: (o: Opponent) => voi
               </div>
               <div className="field" style={{ flex: 1, minWidth: 200 }}>
                 <label htmlFor="user">Username</label>
-                <input id="user" className="input" placeholder="e.g. your next opponent" value={username} autoComplete="off" onChange={(e) => setUsername(e.target.value)} />
+                <input
+                  ref={userField}
+                  id="user"
+                  className="input"
+                  placeholder="e.g. your next opponent"
+                  value={username}
+                  autoComplete="off"
+                  aria-invalid={missing || undefined}
+                  aria-describedby={missing ? 'user-missing' : undefined}
+                  onChange={(e) => {
+                    setUsername(e.target.value);
+                    if (e.target.value.trim()) setMissing(false);
+                  }}
+                />
+                {missing && (
+                  <p id="user-missing" className="field-error">
+                    Enter a Lichess or chess.com username.
+                  </p>
+                )}
               </div>
-              <button className="btn primary" type="submit" disabled={busy || !username.trim()}>
+            </div>
+            <div className="row form-actions">
+              <button className="btn primary" type="submit" disabled={busy}>
                 {busy ? 'Scouting…' : 'Scout player'}
+              </button>
+              <button type="button" className="btn" disabled={busy} onClick={() => onScouted(demoOpponent())}>
+                Try the demo player
               </button>
             </div>
             {busy && <p className="small muted" style={{ margin: '12px 0 0' }}>{progress}</p>}
             {error && <p className="notice error" style={{ margin: '12px 0 0' }}>{error}</p>}
             <div className="row small muted" style={{ marginTop: 14 }}>
-              <span>No username handy?</span>
-              <button type="button" className="btn small" onClick={() => onScouted(demoOpponent())}>
-                Spar the demo player, BishopBjörn
-              </button>
+              <span>The demo player, BishopBjörn, plays made-up games. Have a PGN export instead?</span>
               <button type="button" className="btn small ghost" onClick={() => file.current?.click()}>
                 Upload a PGN file
               </button>

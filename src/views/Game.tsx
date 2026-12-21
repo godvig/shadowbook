@@ -134,7 +134,8 @@ export function Game({
     if (thinking) return exitPly >= 0 || !settings.useBook ? `Thinking like a ${settings.elo}…` : 'Choosing from their games…';
     if (lastBot?.source === 'book') return `Played ${sanList[books.lastIndexOf(lastBot)]} in ${lastBot.n} of ${lastBot.total} games here.`;
     if (lastBot?.source === 'maia') return `Out of their games – playing like a ${settings.elo}.`;
-    return 'Your move.';
+    // Before the bot's first move. Whose turn it is shows once, beside "You".
+    return settings.useBook ? 'Answers from their games.' : `Plays like a ${settings.elo}.`;
   })();
 
   const youToMove = chess.turn() === settings.you && !over;
@@ -165,7 +166,7 @@ export function Game({
             <div className="name" style={{ flex: 1 }}>
               You <span className="muted" style={{ fontWeight: 400 }}>· {settings.you === 'w' ? 'White' : 'Black'}</span>
             </div>
-            {youToMove && <span className="tag blue">Your move</span>}
+            <span aria-live="polite">{youToMove && <span className="tag blue">Your move</span>}</span>
           </div>
         </div>
       </div>

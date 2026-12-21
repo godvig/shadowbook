@@ -126,3 +126,9 @@ export function choiceShares(book: PlayerBook, color: Color, fen = START_FEN) {
 export function scorePct(s: { points: number; scored: number }): number | null {
   return s.scored ? Math.round((100 * s.points) / s.scored) : null;
 }
+
+/** How a line's score reads for the scouted player: 55% or more is strong for them, 45% or less weak, anything between even. */
+export function scoreTone(pct: number | null): 'strong' | 'weak' | null {
+  if (pct === null) return null;
+  return pct >= 55 ? 'strong' : pct <= 45 ? 'weak' : null;
+}

@@ -28,6 +28,7 @@ export function SettingsPage(props: {
   const s = props.settings;
   const [resetId, setResetId] = useState(props.decks[0]?.id ?? '');
   const [note, setNote] = useState('');
+  const [resetNote, setResetNote] = useState('');
   const pct = Math.round(s.retention * 100);
 
   return (
@@ -125,37 +126,43 @@ export function SettingsPage(props: {
             />
           </label>
         </div>
-        {props.decks.length > 0 && (
-          <div className="setting">
-            <span>Reset progress for an opening</span>
-            <div className="row">
-              <select className="input" value={resetId} onChange={(e) => setResetId(e.target.value)} aria-label="Opening to reset">
-                {props.decks.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
-              <button
-                className="btn"
-                onClick={() => {
-                  const d = props.decks.find((x) => x.id === resetId);
-                  const msg = d && props.onReset(d);
-                  if (msg) setNote(msg);
-                }}
-              >
-                Reset progress
-              </button>
-            </div>
-            <span className="muted small">Its moves become new again, to be learned from the start. The opening and its moves stay.</span>
-          </div>
-        )}
         {note && (
           <p className="small" role="status">
             {note}
           </p>
         )}
       </section>
+
+      {props.decks.length > 0 && (
+        <section className="card settings-card settings-danger">
+          <h2>Reset progress</h2>
+          <p className="muted small">Choose an opening: its moves become new again, to be learned from the start. The opening and its moves stay. You are asked to confirm first.</p>
+          <div className="row">
+            <select className="input" value={resetId} onChange={(e) => setResetId(e.target.value)} aria-label="Opening to reset">
+              {props.decks.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+            <button
+              className="btn danger"
+              onClick={() => {
+                const d = props.decks.find((x) => x.id === resetId);
+                const msg = d && props.onReset(d);
+                if (msg) setResetNote(msg);
+              }}
+            >
+              Reset progress
+            </button>
+          </div>
+          {resetNote && (
+            <p className="small" role="status">
+              {resetNote}
+            </p>
+          )}
+        </section>
+      )}
     </div>
   );
 }
