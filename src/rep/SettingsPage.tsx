@@ -100,7 +100,9 @@ export function SettingsPage(props: {
       <section className="card settings-card">
         <h2>Your data</h2>
         <p className="muted small">The library lives in this browser only. A backup holds every opening, your progress and your settings.</p>
-        <p className="small">Last backup: {lastBackupLabel(props.lastBackup, new Date())}</p>
+        <p className="small" role="status">
+          Last backup: {lastBackupLabel(props.lastBackup, new Date())}
+        </p>
         <div className="row">
           <button className="btn" onClick={props.onBackup}>
             Download backup

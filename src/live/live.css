@@ -13,7 +13,6 @@
 .live .blue { color: var(--lv-blue); }
 .live h2 { font-family: var(--lv-display); font-weight: 800; text-transform: uppercase; letter-spacing: 0.01em; font-size: 32px; line-height: 1; margin: 0; }
 .live .lv-muted { color: var(--lv-muted); font-size: 14px; margin: 0; }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .lv-banner { position: relative; overflow: hidden; border-radius: 16px; background: var(--lv-bg); min-height: 520px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 26%; align-content: start; padding: 48px 40px 120px; border: 1px solid var(--lv-line); }
 .lv-stage { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -81,7 +80,7 @@
 .lv-seg button { min-height: 48px; padding: 0 16px; border: 0; background: #121418; color: var(--lv-text2); font: 500 15px var(--lv-sans); cursor: pointer; }
 .lv-seg button.on { background: var(--lv-blue); color: #0b1620; font-weight: 600; }
 .lv-input { flex: 1 1 180px; display: flex; }
-.lv-input input { flex: 1; min-width: 0; min-height: 48px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--lv-line2); background: #121418; color: var(--lv-text); font: 16px var(--lv-sans); }
+.lv-input input { flex: 1; min-width: 0; min-height: 48px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--field-border); background: #121418; color: var(--lv-text); font: 16px var(--lv-sans); }
 .lv-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .lv-chip-btn { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--lv-line2); background: #121418; color: var(--lv-text); font: 500 14px var(--lv-sans); cursor: pointer; }
 
@@ -143,8 +142,8 @@
   .lv-split.mini { width: 36px; }
   .lv-call { flex-direction: column; align-items: flex-start; gap: 4px; }
 }
-.lv-boardarea { display: flex; flex-direction: column; gap: 8px; outline: none; border-radius: 10px; }
-.lv-boardarea:focus-visible { box-shadow: 0 0 0 2px var(--lv-blue); }
+.lv-boardarea { display: flex; flex-direction: column; gap: 8px; border-radius: 10px; }
+.lv-boardarea:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
 /* The Lichess login in the app's top bar (outside .live, so the app's own colours). */
 .topbar-account { display: inline-flex; }
@@ -177,7 +176,7 @@
 .lv-admin { border-color: var(--lv-coral); }
 .lv-admin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
 .lv-admin label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--lv-muted); }
-.lv-admin select, .lv-admin input, .lv-admin textarea { min-height: 40px; border-radius: 6px; border: 1px solid var(--lv-line2); background: #121418; color: var(--lv-text); font: 14px var(--lv-mono); padding: 6px 8px; }
+.lv-admin select, .lv-admin input, .lv-admin textarea { min-height: 40px; border-radius: 6px; border: 1px solid var(--field-border); background: #121418; color: var(--lv-text); font: 14px var(--lv-mono); padding: 6px 8px; }
 .lv-pgn { display: flex; flex-direction: column; gap: 4px; }
 .lv-foot { text-align: center; color: var(--lv-muted); font-size: 14px; margin: 8px 0 0; }
 
@@ -278,7 +277,8 @@
 .lv-eval-status { margin: 0; min-height: 20px; color: var(--lv-muted); font: 13px var(--lv-mono); }
 .lv-review-link { color: var(--lv-blue-text); }
 .lv-strip li a, .lv-strip li > span { display: grid; place-items: center; width: 100%; height: 100%; color: inherit; text-decoration: none; border-radius: 5px; }
-.lv-strip li a:hover, .lv-strip li a:focus-visible { outline: 2px solid var(--lv-blue); outline-offset: 2px; }
+.lv-strip li a:hover { outline: 2px solid var(--lv-blue); outline-offset: 2px; }
+.lv-strip li a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
 /* The review page of one game (views/GameReview.tsx). */
 .lv-review { display: flex; flex-direction: column; gap: 16px; }

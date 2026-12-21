@@ -6,6 +6,7 @@ import type { Deck } from './model/types';
 import { MiniBoard } from './MiniBoard';
 import { sourceLabel } from './DeckView';
 import type { Starter } from './starters';
+import { scrollBehavior } from '../lib/motion';
 
 export interface DeckInfo {
   deck: Deck;
@@ -191,7 +192,7 @@ function Starters({ starters, onAdd, onPreview, onOpen }: { starters: Parameters
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
   }, []);
-  const page = (dir: 1 | -1) => row.current?.scrollBy({ left: dir * row.current.clientWidth, behavior: 'smooth' });
+  const page = (dir: 1 | -1) => row.current?.scrollBy({ left: dir * row.current.clientWidth, behavior: scrollBehavior() });
   const last = Math.min(starters.length, first + perView);
 
   return (
@@ -205,10 +206,10 @@ function Starters({ starters, onAdd, onPreview, onOpen }: { starters: Parameters
           <span className="muted small" aria-live="polite">
             {last > first + 1 ? `${first + 1}–${last}` : first + 1} of {starters.length}
           </span>
-          <button className="btn small" onClick={() => page(-1)} disabled={first === 0} aria-label="Previous openings">
+          <button className="btn small icon" onClick={() => page(-1)} disabled={first === 0} aria-label="Previous openings">
             ‹
           </button>
-          <button className="btn small" onClick={() => page(1)} disabled={last >= starters.length} aria-label="Next openings">
+          <button className="btn small icon" onClick={() => page(1)} disabled={last >= starters.length} aria-label="Next openings">
             ›
           </button>
         </div>

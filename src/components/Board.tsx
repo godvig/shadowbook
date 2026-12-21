@@ -7,6 +7,7 @@ import { Chess } from 'chess.js';
 import '@lichess-org/chessground/assets/chessground.base.css';
 import '@lichess-org/chessground/assets/chessground.cburnett.css';
 import type { Color } from '../lib/types';
+import { prefersReducedMotion } from '../lib/motion';
 
 interface Props {
   fen: string;
@@ -110,7 +111,7 @@ export function Board({ fen, orientation, movable, lastMove, shapes, onMove, rev
     api.current = Chessground(el.current, {
       fen,
       orientation: toCg(orientation),
-      animation: { enabled: true, duration: 220 },
+      animation: { enabled: !prefersReducedMotion(), duration: 220 },
       premovable: { enabled: false },
       draggable: { showGhost: true },
       highlight: { lastMove: true, check: true },
@@ -150,7 +151,7 @@ export function Board({ fen, orientation, movable, lastMove, shapes, onMove, rev
       },
       drawable: { autoShapes: withKnightArrows(shapes ?? [], orientation), ...(drawn ? { shapes: drawn } : {}) },
     });
-    if (jump) api.current?.set({ animation: { enabled: true } });
+    if (jump) api.current?.set({ animation: { enabled: !prefersReducedMotion() } });
   }, [fen, orientation, movable, lastMove, shapes, revision, drawn]);
 
   return <div className="board" ref={el} />;

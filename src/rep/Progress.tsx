@@ -56,8 +56,8 @@ export function Progress(props: {
       </button>
     </div>
   );
-  if (error) return <div className="progress-page">{back}<p className="err">{error}</p></div>;
-  if (!reviews || !month) return <div className="progress-page">{back}<p className="muted">Reading your reviews…</p></div>;
+  if (error) return <div className="progress-page">{back}<p className="err" role="alert">{error}</p></div>;
+  if (!reviews || !month) return <div className="progress-page">{back}<p className="muted" role="status">Reading your reviews…</p></div>;
 
   if (!reviews.length)
     return (

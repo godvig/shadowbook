@@ -17,6 +17,11 @@
   --board-dark: #8fa07a;
   --board-ink: #263318;
   --radius: 14px;
+  /* Field borders need 3:1 against the panels they sit on (WCAG 1.4.11): 3.9:1 on --panel, 3.4:1 on --panel-2.
+     Card borders stay --line; they only group, they are not controls. */
+  --field-border: #737a88;
+  /* 8:1 or more against every background in the app. */
+  --focus-ring: var(--gold);
   color-scheme: dark;
 }
 
@@ -32,13 +37,15 @@ a { color: var(--gold); }
 a:hover { color: #ffd27a; }
 .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13.5px; }
 .muted { color: var(--muted); }
+/* Read by screen readers, not shown. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .small { font-size: 13px; }
 
 /* Layout */
 .topbar { display: flex; align-items: center; gap: 14px; padding: 14px 28px; border-bottom: 1px solid var(--line); }
 .logo { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 19px; background: none; border: 0; cursor: pointer; padding: 0; }
 .topbar .spacer { flex: 1; }
-.topbar a.gh { color: var(--muted); font-size: 14px; text-decoration: none; }
+.topbar a.gh { color: var(--muted); font-size: 14px; text-decoration: none; display: inline-flex; align-items: center; min-height: 24px; }
 .topbar a.gh:hover { color: var(--text); }
 .page { max-width: 1160px; margin: 0 auto; padding: 32px 24px 64px; }
 .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
@@ -79,8 +86,31 @@ input[type='checkbox'], input[type='radio'], input[type='range'] { accent-color:
 .field label { font-size: 13px; color: var(--muted); }
 .field-error { margin: 0; font-size: 13px; color: var(--coral-text); }
 .form-actions { margin-top: 16px; }
-.input, select.input { min-height: 46px; background: var(--panel); border: 1px solid var(--line-2); border-radius: 10px; padding: 10px 14px; }
-.input:focus, .btn:focus-visible, select:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.input, select.input { min-height: 46px; background: var(--panel); border: 1px solid var(--field-border); border-radius: 10px; padding: 10px 14px; }
+/* One focus ring for everything that takes keyboard focus. Fields keep it while focused by mouse too, so you see where you type. */
+:is(a, button, summary, input, select, textarea, [tabindex]):focus-visible, .input:focus { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+/* The skip link's target is focused only to move the reading position; a ring around the whole page says nothing. */
+main[tabindex]:is(:focus, :focus-visible) { outline: none; }
+
+/* Touch screens: small buttons grow to 44px, our own target size (WCAG 2.5.8 asks for 24px). */
+@media (pointer: coarse) {
+  .btn.small { min-height: 44px; }
+  .btn.icon { min-width: 44px; }
+  input[type='range'] { min-height: 44px; }
+}
+input[type='range'] { min-height: 24px; }
+.btn.icon { min-width: 36px; padding-left: 8px; padding-right: 8px; }
+
+/* Visible only while it has keyboard focus, as the first stop on the page. */
+.skip-link { position: absolute; left: 12px; top: -100px; z-index: 100; padding: 12px 16px; border-radius: 10px; background: var(--gold); color: var(--gold-ink); font-weight: 600; text-decoration: none; }
+.skip-link:focus { top: 12px; }
+.skip-link:hover { color: var(--gold-ink); }
+
+/* Less motion when the system asks for it: transitions and animations end at once. The board's piece animation is
+   switched off in Board.tsx, and the openings carousel scrolls without smoothing (Shelf.tsx). */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
 .seg { display: inline-flex; background: var(--panel-2); border-radius: 10px; padding: 4px; gap: 2px; }
 .seg button { border: 0; background: transparent; color: #b4bac4; padding: 8px 14px; border-radius: 7px; cursor: pointer; min-height: 44px; }
 .seg button[aria-pressed='true'] { background: #3a404c; color: #fff; font-weight: 600; }
