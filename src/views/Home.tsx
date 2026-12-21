@@ -130,8 +130,12 @@ export function Home({ onScouted, onLibrary }: { onScouted: (o: Opponent) => voi
                 Try the demo player
               </button>
             </div>
-            {busy && <p className="small muted" style={{ margin: '12px 0 0' }}>{progress}</p>}
-            {error && <p className="notice error" style={{ margin: '12px 0 0' }}>{error}</p>}
+            <div role="status">{busy && <p className="small muted" style={{ margin: '12px 0 0' }}>{progress}</p>}</div>
+            {error && (
+              <p className="notice error" role="alert" style={{ margin: '12px 0 0' }}>
+                {error}
+              </p>
+            )}
             <div className="row small muted" style={{ marginTop: 14 }}>
               <span>The demo player, BishopBjörn, plays made-up games. Have a PGN export instead?</span>
               <button type="button" className="btn small ghost" onClick={() => file.current?.click()}>

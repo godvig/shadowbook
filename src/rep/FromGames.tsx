@@ -162,7 +162,7 @@ export function FromGames({
           </div>
         </div>
       )}
-      {note && <p className="muted small">{note}</p>}
+      <div role="status">{note && <p className="muted small">{note}</p>}</div>
     </div>
   );
 }

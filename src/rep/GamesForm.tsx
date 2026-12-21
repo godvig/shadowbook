@@ -141,8 +141,10 @@ export function GamesForm(props: {
           </>
         )
       )}
-      {progress && <p className="muted small">{progress}</p>}
-      {note && <p className="muted small">{note}</p>}
+      <div role="status">
+        {progress && <p className="muted small">{progress}</p>}
+        {note && <p className="muted small">{note}</p>}
+      </div>
 
       {fetched && (
         <div className="rep-games-pick">

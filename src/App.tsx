@@ -94,6 +94,17 @@ export default function App() {
 
   return (
     <>
+      {/* Hash routes would treat "#main" as an address, so the link moves focus itself. */}
+      <a
+        className="skip-link"
+        href="#main"
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById('main')?.focus();
+        }}
+      >
+        Skip to content
+      </a>
       <header className="topbar">
         <button className="logo" onClick={() => setView({ name: 'home' })} aria-label="Shadowbook – home">
           <Logo /> Shadowbook
@@ -119,9 +130,9 @@ export default function App() {
         {view.name === 'match' && <span id="topbar-account" className="topbar-account" />}
         <a className="gh" href="https://github.com/godvig/shadowbook">GitHub</a>
       </header>
-      <main className="page">
+      <main className="page" id="main" tabIndex={-1}>
         {view.name === 'library' && (
-          <Suspense fallback={<div className="card rep-wrap"><p className="muted">Loading your library…</p></div>}>
+          <Suspense fallback={<div className="card rep-wrap"><p className="muted" role="status">Loading your library…</p></div>}>
             <Library key={view.key} opponent={opponent} start={view.start} />
           </Suspense>
         )}

@@ -219,7 +219,11 @@ export function Game({
           </p>
         </div>
 
-        {error && <p className="notice error">{error}</p>}
+        {error && (
+          <p className="notice error" role="alert">
+            {error}
+          </p>
+        )}
 
         <div className="row" style={{ marginTop: 16 }}>
           {over ? (

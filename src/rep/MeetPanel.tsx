@@ -64,7 +64,7 @@ export function MeetPanel({ opponent, own: given, onTrain, onFill, onBuild, comp
               <p className="small muted">No games of theirs with {name(r.color === 'w' ? 'b' : 'w')}.</p>
             ) : (
               <>
-                <div className="meet-bar" aria-label={`${pct(r.covered)} covered`}>
+                <div className="meet-bar" aria-hidden="true">
                   <span style={{ width: pct(r.covered) }} />
                 </div>
                 <p className="small">

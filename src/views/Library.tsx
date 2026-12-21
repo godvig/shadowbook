@@ -290,8 +290,8 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
     return { deck, edges, cards, items: linesFor(deck, edges, Object.fromEntries(cards.map((c) => [c.id, c])), now) };
   }, [start]);
 
-  if (error) return <div className="card rep-wrap"><p className="err">{error}</p></div>;
-  if (!lib || !own) return <div className="card rep-wrap"><p className="muted">Loading your library…</p></div>;
+  if (error) return <div className="card rep-wrap"><p className="err" role="alert">{error}</p></div>;
+  if (!lib || !own) return <div className="card rep-wrap"><p className="muted" role="status">Loading your library…</p></div>;
 
   const now = new Date();
   const newLeft = Math.max(0, lib.settings.newPerDay - lib.newToday);

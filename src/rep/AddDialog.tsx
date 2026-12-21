@@ -183,13 +183,15 @@ export function AddDialog(props: {
         </div>
       )}
 
-      {notes.length > 0 && (
-        <ul className="rep-notes muted small">
-          {notes.map((l, i) => (
-            <li key={i}>{l}</li>
-          ))}
-        </ul>
-      )}
+      <div role="status">
+        {notes.length > 0 && (
+          <ul className="rep-notes muted small">
+            {notes.map((l, i) => (
+              <li key={i}>{l}</li>
+            ))}
+          </ul>
+        )}
+      </div>
     </dialog>
   );
 }

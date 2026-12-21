@@ -149,8 +149,12 @@ export function Debrief({
 
         <div className="card">
           <p className="eyebrow">Moves that cost you the most</p>
-          {!reviews && !reviewError && <p className="muted">Analysing your moves…</p>}
-          {reviewError && <p className="notice error">Could not analyse the game: {reviewError}</p>}
+          <div role="status">{!reviews && !reviewError && <p className="muted">Analysing your moves…</p>}</div>
+          {reviewError && (
+            <p className="notice error" role="alert">
+              Could not analyse the game: {reviewError}
+            </p>
+          )}
           {reviews && worst.length === 0 && <p>No big swings – a clean game by the standards of a {settings.yourElo}.</p>}
           {worst.map((m) => (
             <div className="line-item" key={m.ply}>
@@ -182,6 +186,9 @@ export function Debrief({
             >
               {copied ? 'Copied' : 'Copy PGN'}
             </button>
+            <span className="sr-only" role="status">
+              {copied ? 'The game is copied as PGN.' : ''}
+            </span>
             <a className="btn small ghost" href={`https://lichess.org/analysis/pgn/${encodeURIComponent(pgn)}`} target="_blank" rel="noreferrer">
               Analyse on Lichess
             </a>

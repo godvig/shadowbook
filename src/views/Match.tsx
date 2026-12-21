@@ -725,7 +725,14 @@ function SparCard({ onScouted, games, presets }: { onScouted: (o: Opponent) => v
           {busy || 'Scout and spar'}
         </button>
       </form>
-      {error && <p className="lv-notice">{error}</p>}
+      <p className="sr-only" role="status">
+        {busy}
+      </p>
+      {error && (
+        <p className="lv-notice" role="alert">
+          {error}
+        </p>
+      )}
       <div className="lv-chips">
         <span className="lv-muted">Or try</span>
         <button className="lv-chip-btn" onClick={() => onScouted(demoOpponent())}>
