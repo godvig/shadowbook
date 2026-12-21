@@ -145,13 +145,14 @@ export function Game({
 
   return (
     <div className="split">
+      <h1 className="sr-only">Sparring against {opponent.username}</h1>
       <div className="main" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
         <div className="board-wrap">
           <div className="player">
             <div className="avatar">{opponent.username[0]?.toUpperCase()}</div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div className="name">
-                {opponent.username} <span className="muted" style={{ fontWeight: 400 }}>· bot · {settings.elo}</span>
+                {opponent.username} <span className="muted regular">· bot · {settings.elo}</span>
               </div>
               <div className="sub" aria-live="polite">
                 {status}
@@ -163,8 +164,8 @@ export function Game({
           </div>
           <div className="player">
             <div className="avatar you">Y</div>
-            <div className="name" style={{ flex: 1 }}>
-              You <span className="muted" style={{ fontWeight: 400 }}>· {settings.you === 'w' ? 'White' : 'Black'}</span>
+            <div className="name grow">
+              You <span className="muted regular">· {settings.you === 'w' ? 'White' : 'Black'}</span>
             </div>
             <span aria-live="polite">{youToMove && <span className="tag blue">Your move</span>}</span>
           </div>
@@ -213,9 +214,9 @@ export function Game({
               </span>
             ))}
           </div>
-          <p className="small muted" style={{ marginTop: 10, marginBottom: 0 }}>
-            <span style={{ color: 'var(--blue-text)' }}>Blue</span> = from their games ·{' '}
-            <span style={{ color: 'var(--coral-text)' }}>coral</span> = first move outside them
+          <p className="small muted mt-2 mb-0">
+            <span className="text-blue">Blue</span> = from their games ·{' '}
+            <span className="text-coral">coral</span> = first move outside them
           </p>
         </div>
 
@@ -225,7 +226,7 @@ export function Game({
           </p>
         )}
 
-        <div className="row" style={{ marginTop: 16 }}>
+        <div className="row mt-4">
           {over ? (
             <button className="btn primary" onClick={() => finish()}>
               Review the game

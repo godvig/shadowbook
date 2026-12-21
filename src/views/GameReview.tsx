@@ -216,7 +216,7 @@ export default function GameReview({ game, tally, presets, actions }: { game: Li
             <section className="lv-actions" aria-label="Play, train or keep this game">
               <div className="row">
                 {bots.map((b) => (
-                  <button key={b} className="lv-btn small ghost" disabled={gameOver} onClick={() => actions.onSparFrom(game, ucis.slice(0, ply), b)}>
+                  <button key={b} className="btn small" disabled={gameOver} onClick={() => actions.onSparFrom(game, ucis.slice(0, ply), b)}>
                     Play from here vs {NAMES[b]} bot
                   </button>
                 ))}

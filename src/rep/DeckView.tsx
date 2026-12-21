@@ -108,6 +108,9 @@ export function DeckView(props: {
         {readOnly ? (
           <h1>{deck.name}</h1>
         ) : (
+          <>
+          {/* The name is an editable field; the page still needs its heading. */}
+          <h1 className="sr-only">{deck.name}</h1>
           <input
             className="deck-name"
             aria-label="Opening name"
@@ -116,6 +119,7 @@ export function DeckView(props: {
             onBlur={() => name.trim() && name.trim() !== deck.name ? props.onUpdate?.({ name: name.trim() }) : setName(deck.name)}
             onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
           />
+          </>
         )}
         <span className="muted small">
           {colorName(deck.color)} · {own} move{own === 1 ? '' : 's'} of yours · {readOnly ? sourceLabel(deck) : `${counts.total ? Math.round((100 * counts.learned) / counts.total) : 0}% learned`}
@@ -185,10 +189,10 @@ export function DeckView(props: {
           <div className="moves-head">
             <h2>Moves</h2>
             <div className="seg" role="group" aria-label="Show">
-              <button className={view === 'line' ? 'on' : ''} aria-pressed={view === 'line'} onClick={() => setView('line')}>
+              <button aria-pressed={view === 'line'} onClick={() => setView('line')}>
                 This line
               </button>
-              <button className={view === 'all' ? 'on' : ''} aria-pressed={view === 'all'} onClick={() => setView('all')}>
+              <button aria-pressed={view === 'all'} onClick={() => setView('all')}>
                 All lines
               </button>
             </div>
@@ -264,7 +268,7 @@ function MoveDetails({ edge, line, readOnly, onPatch, onMain, onRemove }: { edge
         <>
           <div className="row glyphs" role="group" aria-label="Move sign">
             {GLYPHS.map((g) => (
-              <button key={g} className={`btn small${edge.glyph === g ? ' on' : ''}`} aria-pressed={edge.glyph === g} title={GLYPH_NAMES[g]} onClick={() => onPatch({ glyph: edge.glyph === g ? undefined : g })}>
+              <button key={g} className="btn small" aria-pressed={edge.glyph === g} title={GLYPH_NAMES[g]} onClick={() => onPatch({ glyph: edge.glyph === g ? undefined : g })}>
                 <GlyphMark glyph={g} />
               </button>
             ))}

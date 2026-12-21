@@ -28,7 +28,8 @@ import '../live/live.css';
 // The review page loads only when a game is opened.
 const GameReview = lazy(() => import('./GameReview'));
 
-const FONTS = 'https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap';
+// The match's display face, and the mono weights its tables and clocks use beyond the 500 every page loads.
+const FONTS = 'https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=JetBrains+Mono:wght@400;600&display=swap';
 const PICKS: { pick: Pick; label: string }[] = [
   { pick: 'gukesh', label: 'Gukesh wins' },
   { pick: 'draw', label: 'Draw' },
@@ -150,7 +151,7 @@ export function Match({
   const failedNote = (
     <div className="lv-notice lv-failed" role="alert">
       <p>The match data could not be fetched. Check your connection and try again.</p>
-      <button className="lv-btn ghost" onClick={() => setAttempt((n) => n + 1)}>
+      <button className="btn" onClick={() => setAttempt((n) => n + 1)}>
         Try again
       </button>
     </div>
@@ -411,10 +412,10 @@ export function Match({
           <span className="lv-score">{status === 'ready' ? fmtScore(score.sindarov) : '–'}</span>
         </div>
         <div className="lv-cta">
-          <a className="lv-btn gold" href="#predict">
+          <a className="btn primary" href="#predict">
             {next ? `Predict ${next.label.toLowerCase()}` : 'Predictions'}
           </a>
-          <a className="lv-btn ghost" href="#spar">
+          <a className="btn" href="#spar">
             Play against anyone
           </a>
         </div>
@@ -710,9 +711,9 @@ function SparCard({ onScouted, games, presets }: { onScouted: (o: Opponent) => v
       <h2 id="lv-spar-h">Play against anyone</h2>
       <p>Type any chess.com or Lichess username. The bot opens the way that person does in their public games, then plays on like a human of their rating.</p>
       <form className="lv-form" onSubmit={go}>
-        <div className="lv-seg" role="group" aria-label="Site">
+        <div className="seg" role="group" aria-label="Site">
           {(['chess.com', 'lichess'] as const).map((s) => (
-            <button type="button" key={s} aria-pressed={site === s} className={site === s ? 'on' : ''} onClick={() => setSite(s)}>
+            <button type="button" key={s} aria-pressed={site === s} onClick={() => setSite(s)}>
               {s === 'lichess' ? 'Lichess' : s}
             </button>
           ))}
@@ -721,7 +722,7 @@ function SparCard({ onScouted, games, presets }: { onScouted: (o: Opponent) => v
           <span className="sr-only">Username</span>
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Any username" autoComplete="off" spellCheck={false} />
         </label>
-        <button className="lv-btn gold" disabled={!!busy}>
+        <button className="btn primary" disabled={!!busy}>
           {busy || 'Scout and spar'}
         </button>
       </form>
@@ -1010,12 +1011,12 @@ function LiveRoom({
                 <span className="sr-only">Message</span>
                 <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={500} placeholder={`Message ${channels.find((c) => c.id === active)?.name ?? ''}`} />
               </label>
-              <button className="lv-btn gold small">Send</button>
+              <button className="btn primary small">Send</button>
             </>
           ) : (
             <>
               <span className="lv-muted grow">Guests can read. Log in to post.</span>
-              <button type="button" className="lv-btn gold small" onClick={() => login()}>
+              <button type="button" className="btn primary small" onClick={() => login()}>
                 Log in with Lichess
               </button>
             </>
@@ -1088,7 +1089,7 @@ function AdminPanel({ games, onSave }: { games: LiveGame[]; onSave: (id: number,
         PGN (paste the moves so far; the board and move tags follow it)
         <textarea rows={4} value={form.pgn ?? ''} onChange={set('pgn')} />
       </label>
-      <button className="lv-btn gold" onClick={() => onSave(id, form)}>
+      <button className="btn primary" onClick={() => onSave(id, form)}>
         Save {g.label}
       </button>
     </section>
@@ -1123,17 +1124,17 @@ function SyncPanel({ guard }: { guard: (fn: () => Promise<unknown>) => Promise<u
           <span className="sr-only">Broadcast link</span>
           <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://lichess.org/broadcast/<name>/<id>" />
         </label>
-        <button className="lv-btn small gold" onClick={() => guard(async () => { await api.adminSyncSettings({ broadcast: link }); reload(); })}>
+        <button className="btn primary small" onClick={() => guard(async () => { await api.adminSyncSettings({ broadcast: link }); reload(); })}>
           Save link
         </button>
         <button
-          className="lv-btn small ghost"
+          className="btn small"
           aria-pressed={!!sync?.enabled}
           onClick={() => guard(async () => { await api.adminSyncSettings({ enabled: !sync?.enabled }); reload(); })}
         >
           {sync?.enabled ? 'Sync is on – turn off' : 'Turn sync on'}
         </button>
-        <button className="lv-btn small ghost" onClick={() => guard(async () => { setResult((await api.adminSyncNow()).summary); reload(); })}>
+        <button className="btn small" onClick={() => guard(async () => { setResult((await api.adminSyncNow()).summary); reload(); })}>
           Sync now
         </button>
       </div>
@@ -1225,7 +1226,7 @@ function ShareCall({ data, label }: { data: CardData; label: string }) {
 
   if (!open)
     return (
-      <button className="lv-btn small ghost lv-share-open" onClick={() => setOpen(true)}>
+      <button className="btn small lv-share-open" onClick={() => setOpen(true)}>
         {label}
       </button>
     );
@@ -1235,18 +1236,18 @@ function ShareCall({ data, label }: { data: CardData; label: string }) {
       {img ? <img src={img.url} alt={text} width={1080} height={1080} /> : <div className="lv-share-ph" aria-hidden="true" />}
       <div className="lv-share-actions">
         {canShare && (
-          <button className="lv-btn small gold" onClick={nativeShare}>
+          <button className="btn primary small" onClick={nativeShare}>
             Share
           </button>
         )}
-        <a className="lv-btn small ghost" href={xIntent(text, url)} target="_blank" rel="noopener noreferrer">
+        <a className="btn small" href={xIntent(text, url)} target="_blank" rel="noopener noreferrer">
           Post on X
         </a>
-        <button className="lv-btn small ghost" onClick={copy}>
+        <button className="btn small" onClick={copy}>
           {copied ? 'Copied' : 'Copy text'}
         </button>
         {img && (
-          <a className="lv-btn small ghost" href={img.url} download={img.file.name}>
+          <a className="btn small" href={img.url} download={img.file.name}>
             Download image
           </a>
         )}
@@ -1410,7 +1411,7 @@ function ModerationPanel({ guard, winner, onWinner }: { guard: (fn: () => Promis
     <section className="lv-card lv-admin" aria-labelledby="lv-mod-h">
       <h2 id="lv-mod-h">Moderation and result</h2>
       <div className="lv-form">
-        <button className="lv-btn small ghost" onClick={load}>
+        <button className="btn small" onClick={load}>
           {list ? 'Refresh reports' : 'Show reported messages'}
         </button>
         <label className="lv-input" style={{ flex: '0 1 280px' }}>
@@ -1487,7 +1488,7 @@ function AccountMenu({ me, onLogout, onDownload, onDelete, onPrivacy }: { me: Me
 
   if (!me)
     return (
-      <button className="acct-login" onClick={() => login()}>
+      <button className="btn primary small acct-login" onClick={() => login()}>
         Log in with Lichess
       </button>
     );
@@ -1497,7 +1498,7 @@ function AccountMenu({ me, onLogout, onDownload, onDelete, onPrivacy }: { me: Me
   };
   return (
     <div className="acct" ref={root}>
-      <button ref={toggle} className="acct-toggle" aria-haspopup="true" aria-expanded={open} aria-controls="acct-menu" onClick={() => setOpen((o) => !o)}>
+      <button ref={toggle} className="btn small acct-toggle" aria-haspopup="true" aria-expanded={open} aria-controls="acct-menu" onClick={() => setOpen((o) => !o)}>
         <span className="acct-name">{me.username}</span>
         {me.admin && <span className="acct-chip">admin</span>}
         <span aria-hidden="true" className="acct-caret">▾</span>
