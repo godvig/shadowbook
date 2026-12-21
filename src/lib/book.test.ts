@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Chess } from 'chess.js';
-import { bookMoves, buildBook, choiceShares } from './book';
+import { bookMoves, buildBook, choiceShares, scoreTone } from './book';
 import { sansToUcis } from './chess';
 import type { Game } from './types';
 
@@ -46,5 +46,21 @@ describe('buildBook', () => {
     const c5 = bookMoves(book, 'b', afterE4.fen())[0];
     expect(c5.uci).toBe('c7c5');
     expect(c5.stat).toMatchObject({ n: 2, points: 0.5 });
+  });
+});
+
+describe('scoreTone', () => {
+  it('calls 55% and up strong for them, 45% and down weak, and the middle even', () => {
+    expect(scoreTone(55)).toBe('strong');
+    expect(scoreTone(100)).toBe('strong');
+    expect(scoreTone(45)).toBe('weak');
+    expect(scoreTone(0)).toBe('weak');
+    expect(scoreTone(50)).toBeNull();
+    expect(scoreTone(54)).toBeNull();
+    expect(scoreTone(46)).toBeNull();
+  });
+
+  it('has no tone without a score', () => {
+    expect(scoreTone(null)).toBeNull();
   });
 });

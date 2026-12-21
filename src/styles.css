@@ -15,6 +15,7 @@
   --coral-text: #ffb59c;
   --board-light: #eae4d3;
   --board-dark: #8fa07a;
+  --board-ink: #263318;
   --radius: 14px;
   color-scheme: dark;
 }
@@ -45,6 +46,18 @@ a:hover { color: #ffd27a; }
 .split { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
 .split > .main { flex: 999 1 520px; min-width: 0; }
 .split > .side { flex: 1 1 320px; min-width: 280px; }
+/* The scouting report: the Spar card sits beside the statistics on wide screens, and right under the player's name on
+   narrow ones, so the way into a game is not below every table. */
+.report { display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-areas: 'head side' 'body side'; column-gap: 28px; align-items: start; }
+.report-head { grid-area: head; }
+.report-body { grid-area: body; min-width: 0; }
+.report-side { grid-area: side; align-self: stretch; }
+.report-side > .card { position: sticky; top: 16px; }
+@media (max-width: 900px) {
+  .report { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'head' 'side' 'body'; }
+  .report-side { margin-bottom: 16px; }
+  .report-side > .card { position: static; }
+}
 
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
 .card + .card { margin-top: 16px; }
@@ -64,6 +77,8 @@ input[type='checkbox'], input[type='radio'], input[type='range'] { accent-color:
 .btn.small { min-height: 36px; padding: 6px 12px; font-size: 14px; }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field label { font-size: 13px; color: var(--muted); }
+.field-error { margin: 0; font-size: 13px; color: var(--coral-text); }
+.form-actions { margin-top: 16px; }
 .input, select.input { min-height: 46px; background: var(--panel); border: 1px solid var(--line-2); border-radius: 10px; padding: 10px 14px; }
 .input:focus, .btn:focus-visible, select:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .seg { display: inline-flex; background: var(--panel-2); border-radius: 10px; padding: 4px; gap: 2px; }
@@ -101,23 +116,14 @@ cg-board square.move-dest { background: radial-gradient(rgba(20, 20, 20, .28) 22
 cg-board square.move-dest:hover { background: rgba(242, 181, 68, .35); }
 cg-board square.oc.move-dest { background: radial-gradient(transparent 0%, transparent 79%, rgba(20, 20, 20, .28) 80%); }
 cg-board square.check { background: radial-gradient(ellipse at center, rgba(255, 60, 60, 1) 0%, rgba(231, 0, 0, 1) 25%, rgba(169, 0, 0, 0) 89%); }
-.cg-wrap coords { font-size: 11px; font-weight: 600; }
+.cg-wrap coords { font-size: 12px; font-weight: 700; opacity: 1; }
 /* chessground's base CSS starts the file letters 24px in at full board width, so the row sticks out on the right and
    makes phones scroll sideways. Keep the row inside the board, each letter in its own square's bottom-right corner. */
 .cg-wrap coords.files { left: 0; bottom: 0; }
 .cg-wrap coords.files coord { text-align: right; padding-right: 3px; }
-/* Rank numbers sit on the left column, so they take the other square colour too: a1 is dark; with Black at the
-   bottom the column is h1…h8 and h1 is light. chessground marks that case on the coords element itself. */
-.cg-wrap coords.ranks coord:nth-child(odd) { color: var(--board-light); }
-.cg-wrap coords.ranks coord:nth-child(even) { color: var(--board-dark); }
-.cg-wrap coords.ranks.black coord:nth-child(odd) { color: var(--board-dark); }
-.cg-wrap coords.ranks.black coord:nth-child(even) { color: var(--board-light); }
-/* Each file letter sits on its own square, so it takes the other square colour: a1 is dark (light letter); with Black
-   at the bottom the row is a8…h8 and a8 is light (dark letter). The DOM order is a…h either way. */
-.cg-wrap coords.files coord:nth-child(odd) { color: var(--board-light); }
-.cg-wrap coords.files coord:nth-child(even) { color: var(--board-dark); }
-.cg-wrap coords.files.black coord:nth-child(odd) { color: var(--board-dark); }
-.cg-wrap coords.files.black coord:nth-child(even) { color: var(--board-light); }
+/* One dark ink on both square colours, at full opacity: 4.8:1 on the dark squares and 10.5:1 on the light ones. The
+   other square's colour, the usual choice, gave 2.2:1 on both. */
+.cg-wrap coords coord { color: var(--board-ink); }
 
 /* Game */
 .player { display: flex; align-items: center; gap: 12px; margin: 10px 0; }

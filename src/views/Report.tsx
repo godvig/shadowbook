@@ -3,7 +3,7 @@ import '../rep/rep.css';
 import type { LibraryStart } from './Library';
 import { useMemo, useState } from 'react';
 import { Chess } from 'chess.js';
-import { choiceShares, scorePct, type LineStat } from '../lib/book';
+import { choiceShares, scorePct, scoreTone, type LineStat } from '../lib/book';
 import { START_FEN, playUci, ucisToSanLine } from '../lib/chess';
 import { clampElo, MAIA_ELO_MAX, MAIA_ELO_MIN } from '../lib/maia';
 import { ratingFor, withTimeClasses, type Opponent } from '../lib/opponent';
@@ -52,13 +52,18 @@ function Lines({ lines }: { lines: LineStat[] }) {
     <>
       {lines.map((l) => {
         const pct = scorePct(l);
+        const tone = scoreTone(pct);
         return (
           <div className="line-item" key={l.ucis.join(' ')}>
             <span className="n">{l.n}×</span>
             <span className="mono" style={{ flex: 1, minWidth: 220 }}>
               {ucisToSanLine(l.ucis)}
             </span>
-            {pct !== null && <span className={`tag ${pct >= 55 ? 'coral' : pct <= 45 ? 'blue' : ''}`}>scores {pct}%</span>}
+            {pct !== null && (
+              <span className={`tag ${tone === 'strong' ? 'coral' : tone === 'weak' ? 'blue' : ''}`}>
+                scores {pct}%{tone && ` · ${tone} for them`}
+              </span>
+            )}
           </div>
         );
       })}
@@ -93,8 +98,8 @@ export function Report({
   const preset = opponent.preset;
 
   return (
-    <div className="split">
-      <div className="main">
+    <div className="report">
+      <div className="report-head">
         <button className="btn small ghost" onClick={onBack} style={{ marginBottom: 14 }}>
           ← Another player
         </button>
@@ -111,7 +116,9 @@ export function Report({
             {preset && preset.matchGames > 0 && <p className="small muted" style={{ margin: 0 }}>Includes {preset.matchGames} games from this match.</p>}
           </div>
         </div>
+      </div>
 
+      <div className="report-body">
         {available.length > 1 && (
           <div className="row" style={{ marginBottom: 16 }}>
             <span className="small muted">Games:</span>
@@ -147,7 +154,10 @@ export function Report({
 
         <div className="card">
           <h2>Favourite lines</h2>
-          <p className="small muted">The first moves of their games, most repeated first. “Scores” is their result in those games.</p>
+          <p className="small muted">
+            The first moves of their games, most repeated first. “Scores” is their result in those games: <span style={{ color: 'var(--coral-text)' }}>strong for them</span> at 55%
+            or more, <span style={{ color: 'var(--blue-text)' }}>weak for them</span> at 45% or less.
+          </p>
           <p className="eyebrow" style={{ marginTop: 14 }}>
             When they have White
           </p>
@@ -178,8 +188,8 @@ export function Report({
         )}
       </div>
 
-      <aside className="side">
-        <div className="card" style={{ position: 'sticky', top: 16 }}>
+      <aside className="report-side">
+        <div className="card">
           <h2>Spar {opponent.username}</h2>
           <div className="field" style={{ marginTop: 12 }}>
             <span className="small muted">You play</span>

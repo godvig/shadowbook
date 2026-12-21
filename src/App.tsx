@@ -98,7 +98,7 @@ export default function App() {
         <button className="logo" onClick={() => setView({ name: 'home' })} aria-label="Shadowbook – home">
           <Logo /> Shadowbook
         </button>
-        <span className="tag">alpha</span>
+        <span className="tag">beta</span>
         <nav className="tabs" aria-label="Sections">
           <button className={spar ? 'on' : ''} aria-current={spar ? 'page' : undefined} onClick={() => setView({ name: 'home' })}>
             Spar
