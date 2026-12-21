@@ -22,7 +22,8 @@
 .lv-side { position: relative; display: flex; flex-direction: column; gap: 8px; }
 .lv-right { align-items: flex-end; text-align: right; }
 .lv-eyebrow { margin: 0; font-family: var(--lv-mono); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--lv-text2); }
-.lv-name { font-family: var(--lv-display); font-weight: 800; text-transform: uppercase; font-size: clamp(40px, 4.6vw, 80px); line-height: 0.88; margin: 0; }
+/* The player names are h2s under the page h1 (#seo-h); `.live .lv-name` outranks `.live h2` so they keep this look. */
+.live .lv-name { font-family: var(--lv-display); font-weight: 800; text-transform: uppercase; letter-spacing: -0.01em; font-size: clamp(40px, 4.6vw, 80px); line-height: 0.88; margin: 0; }
 .lv-mark { display: inline-flex; align-items: center; gap: 10px; margin: 6px 0 2px; }
 .lv-right .lv-mark { flex-direction: row-reverse; }
 .lv-mark-badge { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 50%; border: 2px solid currentColor; background: rgba(7, 8, 10, 0.6); font-family: var(--lv-display); font-weight: 800; font-size: 24px; letter-spacing: 0.02em; }

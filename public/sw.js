@@ -1,7 +1,7 @@
 // Shadowbook service worker: makes the site installable and fast on repeat visits.
 // - Pages: network first, so a new deploy shows up immediately; the cached copy is the offline fallback.
-// - Built assets (hashed file names) and the Maia model: cache first, they never change under the same name.
-// - Everything else (Supabase, Lichess, chess.com, fonts) goes straight to the network.
+// - Built assets (hashed file names, the fonts included) and the Maia model: cache first, they never change under the same name.
+// - Everything else (Supabase, Lichess, chess.com) goes straight to the network.
 const CACHE = 'shadowbook-v1';
 
 self.addEventListener('install', () => self.skipWaiting());

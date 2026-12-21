@@ -211,6 +211,7 @@ cg-board square.check { background: radial-gradient(ellipse at center, rgba(255,
 @media (max-width: 860px) { .hero { grid-template-columns: 1fr; } .page { padding: 20px 16px 48px; } .topbar { padding: 12px 16px; } }
 .static-intro { max-width: 640px; margin: 64px auto; padding: 0 20px; line-height: 1.6; }
 .static-intro h1 { font-size: 28px; }
+.static-intro h2 { margin: 28px 0 6px; }
 .footer { margin-top: 48px; color: var(--muted); font-size: 13px; }
 
 /* Section tabs (Spar / Match) */
@@ -232,13 +233,16 @@ cg-board square.check { background: radial-gradient(ellipse at center, rgba(255,
 
 /* Crawlable text on the match pages (world-chess-championship-2026/, sv/schack-vm-2026/) */
 .seo-content { max-width: 880px; margin: 0 auto; padding: 8px 24px 48px; color: var(--muted); line-height: 1.6; font-size: 15px; }
-.seo-content h2 { color: var(--text); font-size: 20px; margin: 24px 0 8px; }
-.seo-content h3 { color: var(--text); font-size: 16px; margin: 20px 0 6px; }
-.seo-content h4 { color: var(--text); font-size: 15px; margin: 14px 0 2px; }
+.seo-content h1 { color: var(--text); font-size: 20px; margin: 24px 0 8px; }
+.seo-content h2 { color: var(--text); font-size: 16px; margin: 20px 0 6px; }
+.seo-content h3 { color: var(--text); font-family: inherit; font-size: 15px; font-weight: 700; letter-spacing: normal; margin: 14px 0 2px; }
 .seo-content p { margin: 4px 0 10px; }
 .seo-content a { color: var(--blue); }
 .seo-content code { font-family: 'JetBrains Mono', monospace; font-size: 13px; }
 body:not([data-view='match']) .seo-content { display: none; }
+/* The app mounts above this text. Reserving the screen for it keeps the text below the fold from the first paint,
+   so it does not jump down when the app renders (layout shift). Without JavaScript the page's own <noscript> undoes it. */
+body[data-view='match'] > #root { min-height: 100vh; }
 /* A game's review page (#game/N) shows the game, not the match page's description. */
 body[data-review] .seo-content, body[data-review] .lang-note { display: none; }
 .lang-note { margin: 0 0 14px; font-size: 14px; }
