@@ -73,10 +73,10 @@ export function YourBook({ you, ucis, sans, fens, name, onLibrary }: {
   return (
     <div className="line-item">
       <span className="tag">Your book</span>
-      <div style={{ flex: 1 }}>
+      <div className="grow">
         {text}
         {actions && (
-          <div className="row" style={{ marginTop: 8 }}>
+          <div className="row mt-2">
             {actions}
           </div>
         )}

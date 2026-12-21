@@ -109,7 +109,7 @@ export function Shelf(props: {
         <>
           <div className="row shelf-filter" role="group" aria-label="Show openings for">
             {(['all', 'w', 'b'] as const).map((f) => (
-              <button key={f} className={`btn small${filter === f ? ' on' : ''}`} aria-pressed={filter === f} onClick={() => setFilter(f)}>
+              <button key={f} className="btn small" aria-pressed={filter === f} onClick={() => setFilter(f)}>
                 {f === 'all' ? 'All' : colorName(f)}
               </button>
             ))}
@@ -122,7 +122,7 @@ export function Shelf(props: {
                   <MiniBoard fen={d.signature} orientation={d.deck.color} label={`${d.deck.name}, ${colorName(d.deck.color)}`} />
                 </button>
                 <p className="eyebrow">{colorName(d.deck.color)}</p>
-                <h3>{d.deck.name}</h3>
+                <h2>{d.deck.name}</h2>
                 <p className="muted small">
                   {d.total} move{d.total === 1 ? '' : 's'} · {sourceLabel(d.deck)}
                 </p>

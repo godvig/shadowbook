@@ -159,6 +159,7 @@ export function Train(p: TrainProps) {
     const t = s.tally;
     return (
       <div className="card rep-done">
+        <h1 className="sr-only">Training: {p.title}</h1>
         <h2>Done for now</h2>
         <p>
           {t.right} right first time · {t.hint} with a hint · {t.missed} missed{t.taught ? ` · ${t.taught} new learned` : ''}
@@ -175,6 +176,7 @@ export function Train(p: TrainProps) {
 
   return (
     <div className="rep-grid train">
+      <h1 className="sr-only">Training: {p.deck?.name ?? p.title}</h1>
       <div>
         <div className="rep-board">
           <Board
@@ -218,7 +220,7 @@ export function Train(p: TrainProps) {
             </label>
             <div className="seg" role="group" aria-label="Mode">
               {(['lines', 'positions'] as const).map((m) => (
-                <button key={m} className={s.mode === m ? 'on' : ''} aria-pressed={s.mode === m} onClick={() => p.onSettings({ mode: m })}>
+                <button key={m} aria-pressed={s.mode === m} onClick={() => p.onSettings({ mode: m })}>
                   {m === 'lines' ? 'Full lines' : 'Positions'}
                 </button>
               ))}

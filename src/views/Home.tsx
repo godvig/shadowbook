@@ -79,8 +79,7 @@ export function Home({ onScouted, onLibrary }: { onScouted: (o: Opponent) => voi
             their rating. Perfect for preparing your next club game, or for finding out what <em>you</em> really play.
           </p>
           <form
-            className="card"
-            style={{ marginTop: 22 }}
+            className="card mt-5"
             onSubmit={(e) => {
               e.preventDefault();
               if (!username.trim()) {
@@ -130,13 +129,13 @@ export function Home({ onScouted, onLibrary }: { onScouted: (o: Opponent) => voi
                 Try the demo player
               </button>
             </div>
-            <div role="status">{busy && <p className="small muted" style={{ margin: '12px 0 0' }}>{progress}</p>}</div>
+            <div role="status">{busy && <p className="small muted m-0 mt-3">{progress}</p>}</div>
             {error && (
-              <p className="notice error" role="alert" style={{ margin: '12px 0 0' }}>
+              <p className="notice error m-0 mt-3" role="alert">
                 {error}
               </p>
             )}
-            <div className="row small muted" style={{ marginTop: 14 }}>
+            <div className="row small muted mt-3">
               <span>The demo player, BishopBjörn, plays made-up games. Have a PGN export instead?</span>
               <button type="button" className="btn small ghost" onClick={() => file.current?.click()}>
                 Upload a PGN file
@@ -145,7 +144,7 @@ export function Home({ onScouted, onLibrary }: { onScouted: (o: Opponent) => voi
             </div>
           </form>
           {you && (
-            <div className="row small" style={{ marginTop: 14 }}>
+            <div className="row small mt-3">
               <button className="btn small" disabled={busy} onClick={() => run(you.site === 'chesscom' ? 'chess.com' : 'lichess', you.username)}>
                 Spar against yourself
               </button>
@@ -153,7 +152,7 @@ export function Home({ onScouted, onLibrary }: { onScouted: (o: Opponent) => voi
             </div>
           )}
           {recent.length > 0 && (
-            <div className="row small" style={{ marginTop: 14 }}>
+            <div className="row small mt-3">
               <span className="muted">Recently scouted:</span>
               {recent.map((r) => (
                 <button key={r.site + r.username} className="btn small ghost" disabled={busy} onClick={() => run(r.site as 'chess.com' | 'lichess', r.username)}>
@@ -170,15 +169,15 @@ export function Home({ onScouted, onLibrary }: { onScouted: (o: Opponent) => voi
 
       <section className="grid2">
         <div className="card">
-          <h3>1 · Scout</h3>
+          <h2 className="h3">1 · Scout</h2>
           <p className="muted">See what they play as White and Black, their favourite lines and how they score in them.</p>
         </div>
         <div className="card">
-          <h3>2 · Spar</h3>
+          <h2 className="h3">2 · Spar</h2>
           <p className="muted">The bot plays their moves, as often as they play them. When their games run out, it plays like a human of their rating.</p>
         </div>
         <div className="card">
-          <h3>3 · Learn</h3>
+          <h2 className="h3">3 · Learn</h2>
           <p className="muted">See where their preparation ended, where yours did, and the moves that cost you the most.</p>
         </div>
       </section>

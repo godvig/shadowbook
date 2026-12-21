@@ -83,11 +83,11 @@ export function Debrief({
   return (
     <div className="split">
       <div className="main">
-        <p className="muted" style={{ margin: 0 }}>
+        <p className="muted m-0">
           Sparring vs {opponent.username}-bot · {game.reason}
         </p>
         <h1>{title}</h1>
-        <div className="row" style={{ marginBottom: 22 }}>
+        <div className="row mb-4">
           {exitPly > 0 && (
             <button className="btn primary" onClick={() => onRematch(ucis.slice(0, exitPly))}>
               Rematch from move {Math.floor(exitPly / 2) + 1}
@@ -110,7 +110,7 @@ export function Debrief({
           {settings.useBook && surprisePly >= 0 && (
             <div className="line-item" style={{ borderTop: 0 }}>
               <span className="tag blue">You</span>
-              <span style={{ flex: 1 }}>
+              <span className="grow">
                 <b>{moveLabel(surprisePly)}</b> took them out of their games – they had never faced it. A good surprise weapon if it holds up.
               </span>
             </div>
@@ -118,7 +118,7 @@ export function Debrief({
           {settings.useBook && exitPly >= 0 && (
             <div className="line-item">
               <span className="tag coral">Them</span>
-              <span style={{ flex: 1 }}>
+              <span className="grow">
                 Their book ran out at <b>move {Math.floor(exitPly / 2) + 1}</b>
                 {exitBook?.source === 'book' && lastBookPly >= 0 && (
                   <>
@@ -139,7 +139,7 @@ export function Debrief({
             if (!best) return null;
             const san = playUci(new Chess(fen), best.uci).san;
             return (
-              <p className="small muted" style={{ marginTop: 10, marginBottom: 0 }}>
+              <p className="small muted mt-2 mb-0">
                 In that position their best-scoring choice is {san} ({scorePct(best.stat)}% over {best.stat.scored} games) – worth preparing against.
               </p>
             );
@@ -158,16 +158,16 @@ export function Debrief({
           {reviews && worst.length === 0 && <p>No big swings – a clean game by the standards of a {settings.yourElo}.</p>}
           {worst.map((m) => (
             <div className="line-item" key={m.ply}>
-              <span className="n" style={{ color: 'var(--coral-text)' }}>
+              <span className="n text-coral">
                 −{Math.round(m.loss * 100)}
               </span>
-              <span style={{ flex: 1, minWidth: 220 }}>
+              <span className="line-text">
                 <b>{moveLabel(m.ply)}</b> dropped your chances from {pct(m.before)} to {pct(m.after)}.
                 {m.better && <> A strong human would play <b>{m.better}</b>.</>}
               </span>
             </div>
           ))}
-          <p className="small muted" style={{ marginTop: 10, marginBottom: 0 }}>
+          <p className="small muted mt-2 mb-0">
             Win chances are Maia’s estimate for players of your rating, not engine evaluations.
           </p>
         </div>

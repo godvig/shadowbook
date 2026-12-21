@@ -111,14 +111,13 @@ export default function App() {
         </button>
         <span className="tag">beta</span>
         <nav className="tabs" aria-label="Sections">
-          <button className={spar ? 'on' : ''} aria-current={spar ? 'page' : undefined} onClick={() => setView({ name: 'home' })}>
+          <button aria-current={spar ? 'page' : undefined} onClick={() => setView({ name: 'home' })}>
             Spar
           </button>
-          <button className={view.name === 'match' ? 'on' : ''} aria-current={view.name === 'match' ? 'page' : undefined} onClick={() => setView({ name: 'match' })}>
+          <button aria-current={view.name === 'match' ? 'page' : undefined} onClick={() => setView({ name: 'match' })}>
             Match
           </button>
           <button
-            className={view.name === 'library' ? 'on' : ''}
             aria-current={view.name === 'library' ? 'page' : undefined}
             onClick={() => setView({ name: 'library', key: view.name === 'library' ? Date.now() : undefined })}
           >
@@ -198,7 +197,7 @@ export default function App() {
         <footer className="footer">
           Openings come from the player’s public games. After that the bot is{' '}
           <a href="https://github.com/CSSLab/maia3">Maia3</a>, a neural network trained to play like humans of a given rating. Everything runs in your
-          browser. Free and open source (AGPL-3.0). Built by{' '}
+          browser. Free and open source (AGPL-3.0), <a href="https://github.com/godvig/shadowbook">on GitHub</a>. Built by{' '}
           <a href="https://adamenglund.eu/">Adam Englund</a>. If it helps your chess, you can{' '}
           <a href="https://ko-fi.com/godvig?ref=shadowbook" onClick={() => countEvent('ko-fi', 'Support link')}>
             buy me a coffee

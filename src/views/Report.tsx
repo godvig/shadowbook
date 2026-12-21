@@ -39,7 +39,7 @@ function Shares({ opponent, color, fen, prefix }: { opponent: Opponent; color: C
           <span className="pct">{Math.round(s.share * 100)}%</span>
         </div>
       ))}
-      <p className="small muted" style={{ marginTop: 6 }}>
+      <p className="small muted mt-2">
         {shares[0].total} games
       </p>
     </>
@@ -56,7 +56,7 @@ function Lines({ lines }: { lines: LineStat[] }) {
         return (
           <div className="line-item" key={l.ucis.join(' ')}>
             <span className="n">{l.n}×</span>
-            <span className="mono" style={{ flex: 1, minWidth: 220 }}>
+            <span className="mono line-text">
               {ucisToSanLine(l.ucis)}
             </span>
             {pct !== null && (
@@ -100,27 +100,27 @@ export function Report({
   return (
     <div className="report">
       <div className="report-head">
-        <button className="btn small ghost" onClick={onBack} style={{ marginBottom: 14 }}>
+        <button className="btn small ghost mb-3" onClick={onBack}>
           ← Another player
         </button>
-        <div className="row" style={{ marginBottom: 18 }}>
+        <div className="row mb-4">
           <div className="avatar" style={{ width: 56, height: 56, fontSize: 24 }}>
             {opponent.username[0]?.toUpperCase()}
           </div>
-          <div style={{ flex: 1 }}>
-            <h1 style={{ margin: 0 }}>{opponent.username}</h1>
-            <p className="muted" style={{ margin: 0 }}>
+          <div className="grow">
+            <h1 className="m-0">{opponent.username}</h1>
+            <p className="muted m-0">
               {opponent.site === 'demo' ? 'Demo player (made-up games)' : preset ? 'Classical over-the-board games' : opponent.site} · {opponent.games.length} games read
               {ratings.length > 0 && ' · ' + ratings.map(([tc, r]) => `${tc} ${r}`).join(' · ')}
             </p>
-            {preset && preset.matchGames > 0 && <p className="small muted" style={{ margin: 0 }}>Includes {preset.matchGames} games from this match.</p>}
+            {preset && preset.matchGames > 0 && <p className="small muted m-0">Includes {preset.matchGames} games from this match.</p>}
           </div>
         </div>
       </div>
 
       <div className="report-body">
         {available.length > 1 && (
-          <div className="row" style={{ marginBottom: 16 }}>
+          <div className="row mb-4">
             <span className="small muted">Games:</span>
             <div className="seg" role="group" aria-label="Time control">
               <button aria-pressed={!opponent.timeClasses} onClick={() => onChange(withTimeClasses(opponent, null))}>
@@ -144,7 +144,7 @@ export function Report({
             <div>
               <p className="eyebrow">As Black vs 1.e4</p>
               <Shares opponent={opponent} color="b" fen={afterE4} prefix="1…" />
-              <p className="eyebrow" style={{ marginTop: 14 }}>
+              <p className="eyebrow mt-3">
                 As Black vs 1.d4
               </p>
               <Shares opponent={opponent} color="b" fen={afterD4} prefix="1…" />
@@ -155,14 +155,14 @@ export function Report({
         <div className="card">
           <h2>Favourite lines</h2>
           <p className="small muted">
-            The first moves of their games, most repeated first. “Scores” is their result in those games: <span style={{ color: 'var(--coral-text)' }}>strong for them</span> at 55%
-            or more, <span style={{ color: 'var(--blue-text)' }}>weak for them</span> at 45% or less.
+            The first moves of their games, most repeated first. “Scores” is their result in those games: <span className="text-coral">strong for them</span> at 55%
+            or more, <span className="text-blue">weak for them</span> at 45% or less.
           </p>
-          <p className="eyebrow" style={{ marginTop: 14 }}>
+          <p className="eyebrow mt-3">
             When they have White
           </p>
           <Lines lines={book.lines.w} />
-          <p className="eyebrow" style={{ marginTop: 18 }}>
+          <p className="eyebrow mt-4">
             When they have Black
           </p>
           <Lines lines={book.lines.b} />
@@ -191,7 +191,7 @@ export function Report({
       <aside className="report-side">
         <div className="card">
           <h2>Spar {opponent.username}</h2>
-          <div className="field" style={{ marginTop: 12 }}>
+          <div className="field mt-3">
             <span className="small muted">You play</span>
             <div className="seg" role="group" aria-label="Your colour">
               {(['w', 'b', 'random'] as const).map((c) => (
@@ -201,7 +201,7 @@ export function Report({
               ))}
             </div>
           </div>
-          <div className="field" style={{ marginTop: 14 }}>
+          <div className="field mt-3">
             <label htmlFor="elo">Bot strength after the opening</label>
             <select id="elo" className="input" value={elo} onChange={(e) => setElo(Number(e.target.value))}>
               {eloOptions.map((r) => (
@@ -212,7 +212,7 @@ export function Report({
               ))}
             </select>
           </div>
-          <div className="field" style={{ marginTop: 14 }}>
+          <div className="field mt-3">
             <label htmlFor="you-elo">Your rating (helps the bot judge positions)</label>
             <select id="you-elo" className="input" value={yourElo} onChange={(e) => setYourElo(Number(e.target.value))}>
               {eloOptions.map((r) => (
@@ -222,8 +222,8 @@ export function Report({
               ))}
             </select>
           </div>
-          <label className="row small" style={{ marginTop: 14, gap: 10 }}>
-            <input type="checkbox" checked={useBook} onChange={(e) => setUseBook(e.target.checked)} style={{ width: 18, height: 18, accentColor: '#F2B544' }} />
+          <label className="row small mt-3">
+            <input type="checkbox" checked={useBook} onChange={(e) => setUseBook(e.target.checked)} />
             Play their openings from their games
           </label>
           <button
@@ -234,11 +234,11 @@ export function Report({
             Start sparring
           </button>
           {preset && (
-            <p className="small muted" style={{ marginTop: 12, marginBottom: 0 }}>
+            <p className="small muted mt-3 mb-0">
               Opens like {preset.meta.display}, then plays like a strong human – not at world-champion strength.
             </p>
           )}
-          <p className="small muted" style={{ marginTop: 12, marginBottom: 0 }}>
+          <p className="small muted mt-3 mb-0">
             The first time the bot leaves the book it loads a 22 MB neural network. It is cached afterwards.
           </p>
         </div>

@@ -8,8 +8,8 @@ export const PAWN_PATH =
 
 const C = { bg: '#07080A', text: '#E9EAEE', text2: '#C9CDD4', muted: '#9AA1AD', gold: '#F2B544', blue: '#6CB4F5', line: '#3A404C' };
 const DISPLAY = '"Big Shoulders Display", "Space Grotesk", Impact, sans-serif';
-const MONO = '"IBM Plex Mono", "JetBrains Mono", monospace';
-const SANS = '"IBM Plex Sans", Inter, system-ui, sans-serif';
+const MONO = '"JetBrains Mono", monospace';
+const SANS = 'Inter, system-ui, sans-serif';
 
 export const PICK_LABEL: Record<Pick, string> = { gukesh: 'Gukesh wins', draw: 'Draw', sindarov: 'Sindarov wins' };
 const PICK_COLOR: Record<Pick, string> = { gukesh: C.gold, draw: C.text, sindarov: C.blue };
