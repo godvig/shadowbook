@@ -1,5 +1,4 @@
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import { Board } from '../components/Board';
 import { sansToUcis } from '../lib/chess';
 import { MAIA_ELO_MAX } from '../lib/maia';
@@ -7,7 +6,8 @@ import { demoOpponent, scout, type Opponent } from '../lib/opponent';
 import { availablePresets, bookExit, loadPreset, type PresetId } from '../lib/presets';
 import { SourceError } from '../lib/sources';
 import * as api from '../live/api';
-import { completeLogin, getToken, isOAuthReturn, login, logout } from '../live/lichessAuth';
+import { getToken, login } from '../live/lichessAuth';
+import type { Account } from '../live/useAccount';
 import { championOf, clocksAt, countdown, pointsFor, fmtScore, isOpen, loadState, matchScore, moveLabel, nextGame, percentages, positionAt, sanMoves, stepKey, winnerOf } from '../live/match';
 import { NAMES, type Finalist, type LiveGame, type Me, type Message, type Pick, type SyncSettings } from '../live/types';
 import type { Color } from '../lib/types';
@@ -50,24 +50,24 @@ export function Match({
   onSpar,
   onPrivacy,
   onLibrary,
+  account,
 }: {
   onScouted: (o: Opponent) => void;
   onSpar: (o: Opponent, settings: GameSettings, startUcis: string[]) => void;
   onPrivacy: () => void;
   /** "Train this opening" and "Add to my repertoire" from the review page. */
   onLibrary: (start: LibraryStart) => void;
+  /** The Lichess account, held by the app; its menu is in the top bar. */
+  account: Account;
 }) {
+  const { me, refresh: refreshMe } = account;
   const [games, setGames] = useState<LiveGame[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [reactions, setReactions] = useState<Reaction[]>([]);
   const [matchTally, setMatchTally] = useState<Partial<Record<Finalist, number>>>({});
   const [matchWinner, setMatchWinner] = useState<Finalist | null>(null);
-  // The login control lives in the app's top bar, in a slot App renders on the match view.
-  const [accountSlot, setAccountSlot] = useState<HTMLElement | null>(null);
-  useEffect(() => setAccountSlot(document.getElementById('topbar-account')), []);
   const [tally, setTally] = useState<Record<number, Partial<Record<Pick, number>>>>({});
   const [leaders, setLeaders] = useState<{ username: string; points: number; correct: number }[]>([]);
-  const [me, setMe] = useState<Me | null>(null);
   const [offline, setOffline] = useState(false);
   const [loaded, setLoaded] = useState(false);
   // Bumped by "Try again" to fetch the games and messages once more.
@@ -81,34 +81,16 @@ export function Match({
   const [sparRow, setSparRow] = useState<number | null>(null);
   const now = useNow();
 
-  const refreshMe = useCallback(async () => {
-    if (!getToken()) return setMe(null);
-    try {
-      setMe(await api.whoami());
-    } catch (e) {
-      setNotice((e as Error).message);
-    }
-  }, []);
-
-  useEffect(() => {
-    (async () => {
-      if (isOAuthReturn()) {
-        try {
-          await completeLogin();
-        } catch (e) {
-          setNotice((e as Error).message);
-        }
-      }
-      refreshMe();
-    })();
-  }, [refreshMe]);
-
   const refreshStats = useCallback(() => {
     api.loadTally().then(setTally).catch(() => {});
     api.loadMatchTally().then(setMatchTally).catch(() => {});
     api.loadMatchWinner().then(setMatchWinner).catch(() => {});
     api.loadLeaderboard().then(setLeaders).catch(() => {});
   }, []);
+  // A deleted account takes its predictions with it.
+  useEffect(() => {
+    if (account.deletions) refreshStats();
+  }, [account.deletions, refreshStats]);
 
   useEffect(() => {
     let current = true;
@@ -203,39 +185,6 @@ export function Match({
     }
   };
 
-  const account =
-    accountSlot &&
-        createPortal(
-          <AccountMenu
-            me={me}
-            onLogout={async () => {
-              await logout();
-              setMe(null);
-            }}
-            onDownload={() =>
-              guard(async () => {
-                const data = await api.myData();
-                const a = document.createElement('a');
-                a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-                a.download = `shadowbook-${me!.username}.json`;
-                a.click();
-                setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-              })
-            }
-            onDelete={() =>
-              guard(async () => {
-                await api.deleteMe();
-                await logout();
-                setMe(null);
-                setNotice('Your account and everything in it has been deleted.');
-                refreshStats();
-              })
-            }
-            onPrivacy={onPrivacy}
-          />,
-          accountSlot,
-        );
-
   // The review page of one game lives at #game/N on the match page (live/review.ts).
   const [reviewId, setReviewId] = useState(() => reviewIdFrom(location.hash));
   useEffect(() => {
@@ -305,7 +254,6 @@ export function Match({
     const g = games.find((x) => x.id === reviewId);
     return (
       <div className="live">
-        {account}
         {notice && (
           <p className="lv-notice" role="alert">
             {notice}
@@ -440,7 +388,6 @@ export function Match({
         </p>
       )}
 
-      {account}
       {!me && (
         <p className="lv-account">
           Guests can follow everything. Log in with Lichess at the top right to predict and chat.{' '}
@@ -1449,76 +1396,6 @@ function ModerationPanel({ guard, winner, onWinner }: { guard: (fn: () => Promis
 
 /** A drawn stand-in for a portrait: initials, the flag's colours and the country code. No photos, so no photo rights. */
 /** Top right of the page header: "Log in with Lichess", or the username with a small menu. */
-function AccountMenu({ me, onLogout, onDownload, onDelete, onPrivacy }: { me: Me | null; onLogout: () => void; onDownload: () => void; onDelete: () => void; onPrivacy: () => void }) {
-  const [open, setOpen] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const toggle = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const outside = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const esc = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      setOpen(false);
-      toggle.current?.focus();
-    };
-    document.addEventListener('pointerdown', outside);
-    document.addEventListener('keydown', esc);
-    return () => {
-      document.removeEventListener('pointerdown', outside);
-      document.removeEventListener('keydown', esc);
-    };
-  }, [open]);
-  useEffect(() => {
-    if (!open) setConfirmDelete(false);
-  }, [open]);
-
-  if (!me)
-    return (
-      <button className="btn primary small acct-login" onClick={() => login()}>
-        Log in with Lichess
-      </button>
-    );
-  const pick = (fn: () => void) => () => {
-    setOpen(false);
-    fn();
-  };
-  return (
-    <div className="acct" ref={root}>
-      <button ref={toggle} className="btn small acct-toggle" aria-haspopup="true" aria-expanded={open} aria-controls="acct-menu" onClick={() => setOpen((o) => !o)}>
-        <span className="acct-name">{me.username}</span>
-        {me.admin && <span className="acct-chip">admin</span>}
-        <span aria-hidden="true" className="acct-caret">▾</span>
-      </button>
-      {open && (
-        <div id="acct-menu" className="acct-menu">
-          <p className="acct-who">
-            Logged in with Lichess as <strong>{me.username}</strong>
-          </p>
-          <button onClick={pick(onDownload)}>Download my data</button>
-          <button onClick={pick(onPrivacy)}>What we store</button>
-          {confirmDelete ? (
-            <div className="acct-confirm">
-              <p>Delete your profile, predictions, messages and reactions for good?</p>
-              <button className="danger" onClick={pick(onDelete)}>
-                Yes, delete
-              </button>
-              <button onClick={() => setConfirmDelete(false)}>Cancel</button>
-            </div>
-          ) : (
-            <button onClick={() => setConfirmDelete(true)}>Delete my account</button>
-          )}
-          <button className="acct-out" onClick={pick(onLogout)}>
-            Log out
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
 
 function PlayerMark({ tone, initials, country, label, bands }: { tone: 'gold' | 'blue'; initials: string; country: string; label: string; bands: string[] }) {
   return (

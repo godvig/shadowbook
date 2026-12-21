@@ -222,6 +222,28 @@ cg-board square.check { background: radial-gradient(ellipse at center, rgba(255,
 /* Phones: the tabs take their own row, and the GitHub link moves to the footer so the first row does not wrap. */
 @media (max-width: 560px) { .topbar { flex-wrap: wrap; row-gap: 4px; } .tabs { margin-left: 0; order: 3; width: 100%; } .topbar a.gh { display: none; } }
 
+/* The Lichess account in the top bar: the login on the match hub, the menu on every tab once logged in. */
+.topbar-account { display: inline-flex; }
+.acct { position: relative; }
+.acct-toggle { max-width: 220px; }
+.acct-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acct-caret { color: var(--muted); font-size: 12px; }
+.acct-chip { font: 600 11px ui-monospace, monospace; text-transform: uppercase; background: var(--coral); color: var(--gold-ink); border-radius: var(--radius-pill); padding: 2px 6px; }
+.acct-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: 260px; max-width: calc(100vw - 32px); display: flex; flex-direction: column; padding: 6px; background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--radius-control); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45); }
+.acct-menu p { margin: 0; padding: 8px 10px; font-size: 13px; color: var(--muted); line-height: 1.4; }
+.acct-menu .acct-who strong { color: var(--text); }
+.acct-menu button { text-align: left; min-height: 40px; padding: 0 10px; background: none; border: 0; border-radius: var(--radius-control); color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+.acct-menu button:hover, .acct-menu button:focus-visible { background: var(--panel-2); }
+.acct-menu .acct-out { border-top: 1px solid var(--line); border-radius: 0 0 var(--radius-control) var(--radius-control); margin-top: 4px; }
+.acct-menu .danger { color: var(--coral-text); }
+/* Phones: keep the account on the first row, top right; the beta tag makes room when it shows. */
+@media (max-width: 560px) {
+  .topbar:has(.topbar-account) .tag { display: none; }
+  .acct-login, .acct-toggle { padding: 0 10px; font-size: 13px; }
+  .acct-toggle { max-width: 150px; }
+}
+.acct-confirm { display: flex; flex-direction: column; background: rgba(255, 155, 122, 0.08); border-radius: var(--radius-control); }
+
 /* Privacy page */
 .privacy { max-width: 720px; margin: 0 auto; line-height: 1.6; }
 .privacy h1 { margin: 16px 0 4px; }
@@ -246,6 +268,10 @@ body[data-view='match'] > #root { min-height: 100vh; }
 /* A game's review page (#game/N) shows the game, not the match page's description. */
 body[data-review] .seo-content, body[data-review] .lang-note { display: none; }
 .lang-note { margin: 0 0 14px; font-size: 14px; }
+.account-notice { margin: 0 0 14px; }
+/* Shown while the match hub's code loads. It fills the screen so the footer, like the page's own text, stays below the
+   fold until the hub renders, instead of jumping down (layout shift). */
+.match-loading { margin: 0; padding: 48px 0; min-height: 100vh; text-align: center; }
 .lang-note a { color: var(--blue); }
 .today-box { margin-bottom: 18px; }
 .today-box p { margin: 0 0 10px; }
