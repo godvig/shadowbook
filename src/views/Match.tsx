@@ -28,8 +28,6 @@ import '../live/live.css';
 // The review page loads only when a game is opened.
 const GameReview = lazy(() => import('./GameReview'));
 
-// The match's display face, and the mono weights its tables and clocks use beyond the 500 every page loads.
-const FONTS = 'https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=JetBrains+Mono:wght@400;600&display=swap';
 const PICKS: { pick: Pick; label: string }[] = [
   { pick: 'gukesh', label: 'Gukesh wins' },
   { pick: 'draw', label: 'Draw' },
@@ -82,14 +80,6 @@ export function Match({
   }, []);
   const [sparRow, setSparRow] = useState<number | null>(null);
   const now = useNow();
-
-  useEffect(() => {
-    if (document.querySelector(`link[href="${FONTS}"]`)) return;
-    const l = document.createElement('link');
-    l.rel = 'stylesheet';
-    l.href = FONTS;
-    document.head.appendChild(l);
-  }, []);
 
   const refreshMe = useCallback(async () => {
     if (!getToken()) return setMe(null);
@@ -401,13 +391,13 @@ export function Match({
         )}
         <div className="lv-side lv-left">
           <p className="lv-eyebrow">Geneva · {next ? `${next.label} next` : played ? `${played} of 14 played` : '14 games'}</p>
-          <h1 className="lv-name gold">Gukesh</h1>
+          <h2 className="lv-name gold">Gukesh</h2>
           <PlayerMark tone="gold" initials="GD" country="IND" label="Gukesh Dommaraju, India" bands={['#ff9933', '#ffffff', '#138808']} />
           <span className="lv-score">{status === 'ready' ? fmtScore(score.gukesh) : '–'}</span>
         </div>
         <div className="lv-side lv-right">
           <p className="lv-eyebrow">World Championship 2026</p>
-          <h1 className="lv-name blue">Sindarov</h1>
+          <h2 className="lv-name blue">Sindarov</h2>
           <PlayerMark tone="blue" initials="JS" country="UZB" label="Javokhir Sindarov, Uzbekistan" bands={['#0099b5', '#ffffff', '#1eb53a']} />
           <span className="lv-score">{status === 'ready' ? fmtScore(score.sindarov) : '–'}</span>
         </div>

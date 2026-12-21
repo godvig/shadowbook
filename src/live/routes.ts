@@ -13,11 +13,11 @@ export interface MatchPageInfo {
 export const MATCH_PAGES: Record<MatchLang, MatchPageInfo> = {
   en: {
     path: '/world-chess-championship-2026/',
-    title: 'Gukesh vs Sindarov: World Chess Championship 2026 predictions and live chat | Shadowbook',
+    title: 'Gukesh vs Sindarov: World Chess Championship 2026',
   },
   sv: {
     path: '/sv/schack-vm-2026/',
-    title: 'Schack-VM 2026: Gukesh mot Sindarov – tippa varje parti och chatta live | Shadowbook',
+    title: 'Schack-VM 2026: Gukesh mot Sindarov – tippa och chatta live',
     note: 'Läs om matchen och hur det fungerar på svenska ↓',
   },
   uz: {

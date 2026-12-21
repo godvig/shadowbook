@@ -119,7 +119,7 @@ export function Privacy({ onBack }: { onBack: () => void }) {
       <ul>
         <li>
           <strong>GitHub Pages</strong> hosts the site. <strong>Supabase</strong> hosts the match hub database. <strong>Lichess</strong> handles login and
-          provides the live games. <strong>Google Fonts</strong> serves the typefaces, so your browser contacts Google when the page loads.{' '}
+          provides the live games. The typefaces are served from this site, so loading a page does not contact Google.{' '}
           <strong>GoatCounter</strong> counts visits, as described above.
         </li>
         <li>No ads, no cookies of our own, no advertising or cross-site trackers.</li>

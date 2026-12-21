@@ -42,6 +42,23 @@ describe('match pages', () => {
       expect(faq.mainEntity).toHaveLength(5);
     });
 
+    it(`${page.lang}: has one h1, the page heading, and skips no heading level`, () => {
+      const html = renderPage(page);
+      expect(html.match(/<h1\b/g)).toHaveLength(1);
+      expect(html).toContain(`<h1 id="seo-h">`);
+      const levels = [...html.matchAll(/<h([1-6])\b/g)].map((m) => Number(m[1]));
+      levels.forEach((level, i) => i > 0 && expect(level).toBeLessThanOrEqual(levels[i - 1] + 1));
+    });
+
+    // uz and hi keep their longer texts until a native speaker has checked shorter ones.
+    if (page.lang === 'en' || page.lang === 'sv') {
+      it(`${page.lang}: title and description fit a search result`, () => {
+        expect(page.title.length).toBeLessThanOrEqual(60);
+        expect(page.description.length).toBeGreaterThanOrEqual(70);
+        expect(page.description.length).toBeLessThanOrEqual(160);
+      });
+    }
+
     it(`${page.lang}: is in the sitemap and in the build`, () => {
       expect(read('public/sitemap.xml')).toContain(`<loc>${SITE}${page.path}</loc>`);
     });

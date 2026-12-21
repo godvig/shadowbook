@@ -10,7 +10,8 @@ import { fenKey } from '../lib/chess';
 import { getCached, putCached } from './cache';
 import { fetchCloud } from './cloud';
 import { readEvalFile, type EvalFile } from './file';
-import { DEPTH, type Engine } from './stockfish';
+import { DEPTH } from './depth';
+import type { Engine } from './stockfish';
 import type { PosEval, Score } from './types';
 
 export interface AnalysisInput {

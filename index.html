@@ -23,9 +23,7 @@
     <meta property="og:image:alt" content="A dark pawn in a spotlight between the names Gukesh and Sindarov." />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='12' cy='16' r='9' fill='none' stroke='%23F2B544' stroke-width='2.5'/%3E%3Ccircle cx='20' cy='16' r='9' fill='none' stroke='%236CB4F5' stroke-width='2.5'/%3E%3C/svg%3E" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
+    <link rel="preload" href="/node_modules/@fontsource/inter/files/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
   </head>
   <body data-view="home">
     <div id="root">
@@ -33,7 +31,16 @@
       <main class="static-intro">
         <h1>Shadowbook: play the person, not the engine</h1>
         <p>Type in any chess.com or Lichess username and spar against a bot that opens exactly like that player, then plays on like a human of their rating. See where your preparation runs out and turn it into lessons.</p>
-        <p>Free, open source and no account needed. Following the World Championship? <a href="/world-chess-championship-2026/">Gukesh vs Sindarov: predictions and live chat</a> (<a href="/sv/schack-vm-2026/" hreflang="sv" lang="sv">svenska</a>, <a href="/uz/shaxmat-jahon-chempionati-2026/" hreflang="uz" lang="uz">o‘zbekcha</a>, <a href="/hi/vishwa-shatranj-championship-2026/" hreflang="hi" lang="hi">हिन्दी</a>).</p>
+        <h2>How the sparring bot plays</h2>
+        <p>Shadowbook downloads the player's public games and builds their opening book: every move they chose in each position, and how often. The bot picks its moves with those same frequencies and tells you so, for example "played c5 in 17 of 17 games here". When their games run out, Maia3, a neural network trained to predict the moves of humans at a given rating, takes over at their strength.</p>
+        <p>After the game, the debrief shows where their book ended, whether you surprised them with a move they had never faced, and the moves that cost you the most, with what a strong human would have played. You can replay from the move where their preparation ended.</p>
+        <h2>Try it without an account</h2>
+        <p>No account is needed. To see how it works before you scout anyone, spar the demo player BishopBjörn, a made-up 1540 club player with a weakness for the Fried Liver. Have games that are not on chess.com or Lichess? Upload a PGN file instead.</p>
+        <h2>Train your openings in the Library</h2>
+        <p>The Library is where you learn your own openings with spaced repetition: each move comes back just before you would forget it. Build openings from your own games, import a Lichess study or a PGN, or start from one of nine starter openings that explain the idea behind every move.</p>
+        <h2>What stays in your browser</h2>
+        <p>The bot, the debrief and the Library all run in your browser. Your Library is stored only there, and scouted players are cached there for a few hours. Games come straight from chess.com or Lichess and are not sent to Shadowbook. Visits are counted anonymously, without cookies.</p>
+        <p>Shadowbook is free and open source under the AGPL-3.0 licence. Following the World Championship? <a href="/world-chess-championship-2026/">Gukesh vs Sindarov: predictions and live chat</a> (<a href="/sv/schack-vm-2026/" hreflang="sv" lang="sv">svenska</a>, <a href="/uz/shaxmat-jahon-chempionati-2026/" hreflang="uz" lang="uz">o‘zbekcha</a>, <a href="/hi/vishwa-shatranj-championship-2026/" hreflang="hi" lang="hi">हिन्दी</a>).</p>
         <p><a href="https://github.com/godvig/shadowbook">Code on GitHub</a> · Built by <a href="https://adamenglund.eu/">Adam Englund</a></p>
       </main>
     </div>

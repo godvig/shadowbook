@@ -2,12 +2,12 @@
 // build, in a Web Worker. Single-threaded so it runs without cross-origin isolation headers, which GitHub Pages
 // cannot send. scripts/copy-assets.mjs copies it into public/engine/; it is fetched only when first used.
 import type { Score } from './types';
+import { DEPTH } from './depth';
 import { parseInfo, whitePov } from './uci';
 
-export { parseInfo, whitePov };
+export { DEPTH, parseInfo, whitePov };
 
 export const ENGINE_URL = '/engine/stockfish-19-lite-single.js';
-export const DEPTH = 18;
 
 export interface LocalEval extends Score {
   best: string;

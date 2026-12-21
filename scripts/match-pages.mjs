@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 export const SITE = 'https://shadowbook.godvig.com';
 const REPO = 'https://github.com/godvig/shadowbook';
 /** Date of the last change to the page texts, for the sitemap. */
-const LASTMOD = '2026-11-15';
+const LASTMOD = '2026-12-21';
 
 const REACTIONS = '<code>!!</code> <code>!</code> <code>?</code> <code>??</code> <code>½</code>';
 
@@ -24,9 +24,9 @@ export const PAGES = [
     label: 'English',
     path: '/world-chess-championship-2026/',
     ogLocale: 'en_US',
-    title: 'Gukesh vs Sindarov: World Chess Championship 2026 predictions and live chat | Shadowbook',
+    title: 'Gukesh vs Sindarov: World Chess Championship 2026',
     description:
-      'Predict every game of the 2026 World Chess Championship between Gukesh and Sindarov in Geneva, follow the moves live, chat move by move and spar the openings. Free, no ads.',
+      'Predict every game of Gukesh vs Sindarov, the 2026 World Chess Championship in Geneva. Follow the moves live, chat move by move and spar the openings. Free.',
     ogTitle: 'Gukesh vs Sindarov: call every game on Shadowbook',
     ogImageAlt: 'A dark pawn in a spotlight between the names Gukesh and Sindarov.',
     eventName: 'FIDE World Chess Championship 2026: Gukesh vs Sindarov',
@@ -68,9 +68,9 @@ export const PAGES = [
     label: 'Svenska',
     path: '/sv/schack-vm-2026/',
     ogLocale: 'sv_SE',
-    title: 'Schack-VM 2026: Gukesh mot Sindarov – tippa varje parti och chatta live | Shadowbook',
+    title: 'Schack-VM 2026: Gukesh mot Sindarov – tippa och chatta live',
     description:
-      'Tippa varje parti i schack-VM 2026 mellan Gukesh och Sindarov i Genève, följ dragen live, chatta drag för drag och spela öppningarna själv. Gratis och utan reklam.',
+      'Tippa varje parti i schack-VM 2026 mellan Gukesh och Sindarov i Genève, följ dragen live, chatta drag för drag och spela öppningarna själv. Gratis.',
     ogTitle: 'Schack-VM 2026: tippa varje parti på Shadowbook',
     ogImageAlt: 'En mörk bonde i strålkastarljus mellan namnen Gukesh och Sindarov.',
     eventName: 'Schack-VM 2026: Gukesh mot Sindarov',
@@ -250,7 +250,7 @@ export function renderPage(page) {
     .join('\n');
   const localeAlternates = others.map((p) => `    <meta property="og:locale:alternate" content="${p.ogLocale}" />`).join('\n');
   const how = page.how.map(([strong, rest]) => `        <li><strong>${esc(strong)}</strong>${rest}</li>`).join('\n');
-  const faq = page.faq.map(([q, a]) => `      <h4>${esc(q)}</h4>\n      <p>${esc(a)}</p>`).join('\n');
+  const faq = page.faq.map(([q, a]) => `      <h3>${esc(q)}</h3>\n      <p>${esc(a)}</p>`).join('\n');
   const langLinks = others.map((p) => `<a href="${p.path}" hreflang="${p.lang}" lang="${p.lang}">${esc(p.label)}</a>`).join(' · ');
   // The app itself is in English, so on the other pages its container says so.
   const root = page.lang === 'en' ? '<div id="root"></div>' : '<div id="root" lang="en"></div>';
@@ -286,20 +286,19 @@ ${localeAlternates}
 ${JSON.stringify(structuredData(page), null, 2).replace(/</g, '\\u003c')}
     </script>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='12' cy='16' r='9' fill='none' stroke='%23F2B544' stroke-width='2.5'/%3E%3Ccircle cx='20' cy='16' r='9' fill='none' stroke='%236CB4F5' stroke-width='2.5'/%3E%3C/svg%3E" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
+    <link rel="preload" href="/node_modules/@fontsource/inter/files/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <noscript><style>html body[data-view='match'] > #root { min-height: 0; }</style></noscript>
   </head>
   <body data-view="match">
     ${root}
     <section class="seo-content" aria-labelledby="seo-h">
-      <h2 id="seo-h">${esc(page.heading)}</h2>
+      <h1 id="seo-h">${esc(page.heading)}</h1>
 ${page.intro.map((p) => `      <p>${esc(p)}</p>`).join('\n')}
-      <h3>${esc(page.howHeading)}</h3>
+      <h2>${esc(page.howHeading)}</h2>
       <ul>
 ${how}
       </ul>
-      <h3>${esc(page.faqHeading)}</h3>
+      <h2>${esc(page.faqHeading)}</h2>
 ${faq}
       <p>${langLinks}</p>
       <p><a href="/">${esc(page.homeLink)}</a> · <a href="${REPO}">${esc(page.sourceLink)}</a></p>
