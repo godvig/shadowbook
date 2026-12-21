@@ -10,6 +10,8 @@ like a human of their rating.
 Engines don't prepare you for Saturday's club game. Your opponent's 1.e4 c5 2.Nc3 e6 does. Shadowbook lets you
 rehearse the games you are actually going to get, find out where your preparation runs out, and turn that into lessons.
 
+Built by [Adam Englund](https://adamenglund.eu/).
+
 ![Sparring against the demo player](docs/sparring.png)
 
 ## Live demo
@@ -173,7 +175,7 @@ Shadowbook is free, with no ads. If it helps your chess, you can [buy me a coffe
 
 ## How it is built
 
-Shadowbook is built with AI assistance (Claude Code). The architecture and the decisions are Adam Englund's.
+Shadowbook is built with AI assistance (Claude Code).
 
 ## License
 
