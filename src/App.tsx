@@ -5,7 +5,6 @@ import { Game, type GameSettings, type FinishedGame } from './views/Game';
 import { Debrief } from './views/Debrief';
 import type { Opponent } from './lib/opponent';
 import { Logo } from './components/Logo';
-import { Match } from './views/Match';
 import { Privacy } from './views/Privacy';
 import type { LibraryStart } from './views/Library';
 import { isLibraryOAuthReturn, isOAuthReturn } from './live/lichessAuth';
@@ -13,9 +12,14 @@ import { MATCH_PAGES, MATCH_PATH, isMatchPath, matchLang } from './live/routes';
 import { countEvent, countView } from './lib/counter';
 import { isLibraryHash } from './rep/route';
 import { reviewIdFrom } from './live/review';
+import { accountSlot } from './live/account';
+import { useAccount } from './live/useAccount';
+import { AccountMenu } from './components/AccountMenu';
 
 // The Library (and its opening names) loads only when opened, so Spar and Match do not carry it.
 const Library = lazy(() => import('./views/Library').then((m) => ({ default: m.Library })));
+// The match hub, and with it the database client (supabase-js), loads only on the match view.
+const Match = lazy(() => import('./views/Match').then((m) => ({ default: m.Match })));
 
 type View =
   | { name: 'home' }
@@ -37,6 +41,7 @@ export default function App() {
   const [view, setViewRaw] = useState<View>(() => viewFromLocation());
   // Read on the first render: the match view clears the login parameters from the address before the effects below run.
   const [backFromLogin] = useState(() => isOAuthReturn() || isLibraryOAuthReturn());
+  const account = useAccount();
   const setView = (v: View) => {
     setViewRaw(v);
     // The match hub has its own address; everything else lives on the root, privacy as #privacy.
@@ -125,11 +130,19 @@ export default function App() {
           </button>
         </nav>
         <span className="spacer" />
-        {/* The match view puts its Lichess login here. */}
-        {view.name === 'match' && <span id="topbar-account" className="topbar-account" />}
+        {accountSlot(view.name === 'match', !!account.me) !== 'none' && (
+          <span className="topbar-account">
+            <AccountMenu account={account} onMatch={view.name === 'match'} onPrivacy={() => setView({ name: 'privacy' })} />
+          </span>
+        )}
         <a className="gh" href="https://github.com/godvig/shadowbook">GitHub</a>
       </header>
       <main className="page" id="main" tabIndex={-1}>
+        {account.notice && (
+          <p className={`notice account-notice${account.notice.error ? ' error' : ''}`} role={account.notice.error ? 'alert' : 'status'}>
+            {account.notice.text}
+          </p>
+        )}
         {view.name === 'library' && (
           <Suspense fallback={<div className="card rep-wrap"><p className="muted" role="status">Loading your library…</p></div>}>
             <Library key={view.key} opponent={opponent} start={view.start} />
@@ -142,18 +155,21 @@ export default function App() {
           </p>
         )}
         {view.name === 'match' && (
-          <Match
-            onPrivacy={() => setView({ name: 'privacy' })}
-            onScouted={(o) => {
-              setOpponent(o);
-              setView({ name: 'report' });
-            }}
-            onSpar={(o, settings, startUcis) => {
-              setOpponent(o);
-              start(settings, startUcis);
-            }}
-            onLibrary={(st) => setView({ name: 'library', start: st, key: Date.now() })}
-          />
+          <Suspense fallback={<p className="muted match-loading" role="status">Loading the match…</p>}>
+            <Match
+              account={account}
+              onPrivacy={() => setView({ name: 'privacy' })}
+              onScouted={(o) => {
+                setOpponent(o);
+                setView({ name: 'report' });
+              }}
+              onSpar={(o, settings, startUcis) => {
+                setOpponent(o);
+                start(settings, startUcis);
+              }}
+              onLibrary={(st) => setView({ name: 'library', start: st, key: Date.now() })}
+            />
+          </Suspense>
         )}
         {view.name === 'home' && (
           <Home

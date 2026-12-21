@@ -1,12 +1,49 @@
 import { defineConfig } from 'vitest/config';
+import type { Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'node:path';
 import { PAGES, fileFor } from './scripts/match-pages.mjs';
 
+/**
+ * The match hub is a lazy chunk (App.tsx), so the start page does not carry it or the database client. On the match
+ * pages it is needed at once: link it, its imports and its CSS from the HTML so they load alongside main.js instead
+ * of after it.
+ */
+function preloadMatchOnMatchPages(): Plugin {
+  return {
+    name: 'preload-match-on-match-pages',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, ctx) {
+        if (!ctx.bundle || ctx.path === '/index.html') return;
+        const chunks = Object.values(ctx.bundle).filter((c) => c.type === 'chunk');
+        const match = chunks.find((c) => c.isDynamicEntry && c.facadeModuleId?.endsWith('/src/views/Match.tsx'));
+        if (!match) throw new Error('preload-match-on-match-pages: no chunk for src/views/Match.tsx');
+        const js = new Set<string>();
+        const css = new Set<string>();
+        const walk = (fileName: string) => {
+          const c = chunks.find((x) => x.fileName === fileName);
+          if (!c || js.has(fileName)) return;
+          js.add(fileName);
+          c.viteMetadata?.importedCss.forEach((f) => css.add(f));
+          c.imports.forEach(walk);
+        };
+        walk(match.fileName);
+        const tag = (attrs: Record<string, string | boolean>) => ({ tag: 'link', attrs, injectTo: 'head' as const });
+        return [
+          ...[...css].filter((f) => !html.includes(f)).map((f) => tag({ rel: 'stylesheet', crossorigin: true, href: `/${f}` })),
+          ...[...js].filter((f) => !html.includes(f)).map((f) => tag({ rel: 'modulepreload', crossorigin: true, href: `/${f}` })),
+        ];
+      },
+    },
+  };
+}
+
 // Served from https://shadowbook.godvig.com/ in production.
 export default defineConfig({
   base: '/',
-  plugins: [react()],
+  plugins: [react(), preloadMatchOnMatchPages()],
   resolve: {
     // maia3-js imports the full onnxruntime-web build; we only need the CPU/wasm backend.
     alias: { 'onnxruntime-web': 'onnxruntime-web/wasm' },
