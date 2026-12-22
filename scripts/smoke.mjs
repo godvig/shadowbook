@@ -36,7 +36,16 @@ const BROWSERS = {
       },
     }),
 };
+const loggedIn = () => {
+  localStorage.setItem('shadowbook.lichessToken', 'lio_pretend');
+  localStorage.setItem('shadowbook.lichessName', 'RookRita');
+};
 const openMatch = (page) => page.getByRole('button', { name: 'Match', exact: true }).click();
+/** Presses a button while the page is scrolled to its end, as with a button at the bottom of a phone's screen. */
+const demoFromBelow = async (page) => {
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.getByRole('button', { name: 'Try the demo player' }).evaluate((button) => button.click());
+};
 const addToBook = async (page) => {
   await page.getByRole('button', { name: 'Next move' }).click();
   await page.locator('.row', { hasText: 'Add to my book' }).getByRole('button', { name: 'as White' }).click();
@@ -45,6 +54,11 @@ const cases = [
   ...Object.entries(BROWSERS).flatMap(([browser, setup]) => PAGES_TO_OPEN.map(([address, shows]) => ({ name: `${address} ${browser}`, address, shows, setup }))),
   { name: `${HUB} with match data`, address: HUB, shows: data.messages[0].body, data },
   { name: `${REVIEW} with match data`, address: REVIEW, shows: 'Game 3', data },
+  // A view you go to starts at its top. The hub has no heading of its own when it is not opened by its address.
+  { name: 'Report from the end of the start page', address: '/', act: demoFromBelow, shows: 'Favourite lines', atTop: true },
+  { name: 'Match by its tab', address: '/', data, act: openMatch, shows: 'Match board', atTop: true },
+  // The name shows on every tab, but only the match hub asks the match server about it.
+  ...['/', '/#library'].map((address) => ({ name: `${address} when logged in`, address, setup: loggedIn, shows: 'RookRita', never: /supabase\.co/ })),
   // A tab left open over a new deploy: the file the tab asks for is gone.
   { name: 'Match tab when its file is gone', address: '/', act: openMatch, gone: /\/assets\/Match-[^/]+\.js$/, shows: 'This part of Shadowbook did not load' },
   { name: `${REVIEW} when its file is gone`, address: REVIEW, data, gone: /\/assets\/GameReview-[^/]+\.js$/, shows: '← Match hub' },
@@ -64,11 +78,12 @@ const browser = await chromium.launch({
 });
 
 /** Opens one case in a browser profile of its own and returns what is wrong with the page. */
-async function problemsWith({ address, shows, setup, data, act, gone, times }) {
+async function problemsWith({ address, shows, setup, data, act, gone, times, never, atTop }) {
   const context = await browser.newContext({ viewport: { width: 375, height: 740 }, serviceWorkers: 'block' });
   const page = await context.newPage();
   const problems = [];
   page.on('pageerror', (e) => problems.push(`uncaught exception: ${e.message}`));
+  page.on('request', (request) => never?.test(request.url()) && problems.push(`asked for ${request.url()}`));
   if (setup) await context.addInitScript(setup);
   if (data) await context.route(/\/rest\/v1\//, (route) => route.fulfill({ json: data[new URL(route.request().url()).pathname.split('/').at(-1)] ?? [] }));
   let missed = 0;
@@ -83,10 +98,14 @@ async function problemsWith({ address, shows, setup, data, act, gone, times }) {
     mains: document.querySelectorAll('main').length,
     headers: document.querySelectorAll('header.topbar').length,
     sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    headings: [...document.querySelectorAll('h1')].filter((h1) => h1.checkVisibility()).length,
+    top: window.scrollY === 0 && document.activeElement.id === 'main',
   }));
   if (gone && !missed) problems.push(`never asked for ${gone}`);
   if (seen.mains !== 1) problems.push(`${seen.mains} <main> elements instead of 1`);
   if (seen.headers !== 1) problems.push('no header');
+  if (seen.headings !== 1 && !gone) problems.push(`${seen.headings} <h1> elements instead of 1`);
+  if (atTop && !seen.top) problems.push('did not open at its top, with the focus on its content');
   if (seen.sideways > 0) problems.push(`scrolls ${seen.sideways}px sideways`);
   await context.close();
   return problems;

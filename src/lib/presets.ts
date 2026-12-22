@@ -85,10 +85,13 @@ const files = new Map<PresetId, Promise<PresetFile>>();
 function fetchPreset(id: PresetId): Promise<PresetFile> {
   let p = files.get(id);
   if (!p) {
-    p = fetch(`${import.meta.env.BASE_URL}presets/${id}.json`).then((res) => {
-      if (!res.ok) throw new Error(`Could not load the ${id} preset (${res.status}).`);
-      return res.json() as Promise<PresetFile>;
-    });
+    p = fetch(`${import.meta.env.BASE_URL}presets/${id}.json`)
+      .then((res) => (res.ok ? (res.json() as Promise<PresetFile>) : null))
+      .catch(() => null)
+      .then((file) => {
+        if (!file) throw new Error("The bot's games could not be loaded. Check your connection and try again.");
+        return file;
+      });
     p.catch(() => files.delete(id));
     files.set(id, p);
   }

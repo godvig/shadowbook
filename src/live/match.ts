@@ -10,7 +10,6 @@ export function winnerOf(g: { result: LiveGame['result']; white: LiveGame['white
   return null;
 }
 
-/** Match score; a draw is half a point each. */
 /** The new world champion: the result the admin set, or whoever has clinched the 14 games (7½ points). */
 export function championOf(score: Record<Finalist, number>, declared: Finalist | null): Finalist | null {
   if (declared) return declared;
@@ -19,6 +18,14 @@ export function championOf(score: Record<Finalist, number>, declared: Finalist |
   return null;
 }
 
+/** What the match winner card says about your pick. The leaderboard counts the points when the database has the winner. */
+export function calledTheMatch(mine: Finalist | null, champion: Finalist, inDatabase: Finalist | null): string {
+  if (!mine) return '';
+  if (mine !== champion) return 'not this time';
+  return inDatabase === mine ? 'you called it · +3 points' : 'you called it';
+}
+
+/** Match score; a draw is half a point each. */
 export function matchScore(games: LiveGame[]): Record<Finalist, number> {
   const s = { gukesh: 0, sindarov: 0 };
   for (const g of games) {
@@ -41,6 +48,9 @@ export function isOpen(g: LiveGame, now = Date.now()): boolean {
 
 /** The game people should be predicting next. */
 export const nextGame = (games: LiveGame[], now = Date.now()) => games.find((g) => isOpen(g, now)) ?? null;
+
+/** Whether anything in the hub can still change by itself: a game is being played or waits to be, and the match is open. */
+export const canStillChange = (games: LiveGame[], champion: Finalist | null) => !champion && games.some((g) => g.status !== 'finished');
 
 /** The games as read again. A game that has not changed keeps its object, so that what is half typed in its Admin form stays. */
 export const keepUnchanged = (before: LiveGame[], after: LiveGame[]) => after.map((g) => before.find((b) => JSON.stringify(b) === JSON.stringify(g)) ?? g);

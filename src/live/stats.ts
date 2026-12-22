@@ -1,5 +1,6 @@
 // Match statistics computed from the games and the prediction tallies.
-import { communityCall, percentages, pointsFor, sanMoves, winnerOf } from './match';
+import { pgnSans } from '../lib/pgn';
+import { communityCall, percentages, pointsFor, winnerOf } from './match';
 import type { LiveGame, Pick } from './types';
 
 export interface GameStat {
@@ -47,7 +48,7 @@ export function matchStats(games: LiveGame[], tally: Record<number, Partial<Reco
     const crowd = call.kind === 'bar' && call.lead !== 'split' ? call.lead : null;
     const unclear = crowd ? null : call.kind === 'none' ? 'none' : call.kind === 'few' ? 'few' : 'tie';
     const winner = winnerOf(g)!;
-    const sans = sanMoves(g.pgn);
+    const sans = pgnSans(g.pgn);
     return { id: g.id, winner, pct, crowd, unclear, crowdRight: crowd === winner, moves: Math.ceil(sans.length / 2), firstMove: sans[0] ? `1.${sans[0]}` : null, opening: g.opening };
   });
   const results = { gukesh: 0, draw: 0, sindarov: 0 };

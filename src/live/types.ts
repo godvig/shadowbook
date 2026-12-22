@@ -28,8 +28,9 @@ export interface Me {
   id: string;
   username: string;
   admin: boolean;
-  predictions: { game_id: number; pick: Pick }[];
-  matchPick: Finalist | null;
+  /** Not known until the match server has answered (account.ts). */
+  predictions?: { game_id: number; pick: Pick }[];
+  matchPick?: Finalist | null;
 }
 
 export const NAMES: Record<Finalist, string> = { gukesh: 'Gukesh', sindarov: 'Sindarov' };

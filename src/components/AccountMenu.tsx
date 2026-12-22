@@ -37,7 +37,7 @@ export function AccountMenu({ account, onMatch, onPrivacy }: { account: Account;
   if (slot === 'none') return null;
   if (slot === 'login' || !me)
     return (
-      <button className="btn primary small acct-login" onClick={() => login()}>
+      <button className="btn primary small acct-login" onClick={() => login().catch((e) => account.say({ text: account.problem(e), error: true }))}>
         Log in with Lichess
       </button>
     );
@@ -48,7 +48,7 @@ export function AccountMenu({ account, onMatch, onPrivacy }: { account: Account;
     try {
       await fn();
     } catch (e) {
-      account.say({ text: (e as Error).message, error: true });
+      account.say({ text: account.problem(e), error: true });
     }
   };
   const download = async () => {

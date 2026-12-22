@@ -209,7 +209,8 @@ cg-board square.check { background: radial-gradient(ellipse at center, rgba(255,
 .hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 40px; align-items: center; margin-bottom: 36px; }
 .hero p.lead { font-size: 18px; color: var(--text-2); max-width: 560px; }
 @media (max-width: 860px) { .hero { grid-template-columns: 1fr; } .page { padding: 20px 16px 48px; } .topbar { padding: 12px 16px; } }
-.static-intro { max-width: 640px; margin: 64px auto; padding: 0 20px; line-height: 1.6; }
+/* Padding, not margin: a margin collapses out through the body and moves the whole page when the app replaces this text. */
+.static-intro { max-width: 640px; margin: 0 auto; padding: 64px 20px; line-height: 1.6; }
 .static-intro h1 { font-size: 28px; }
 .static-intro h2 { margin: 28px 0 6px; }
 .footer { margin-top: 48px; color: var(--muted); font-size: 13px; }
@@ -268,7 +269,7 @@ body[data-view='match'] > #root { min-height: 100vh; }
 /* A game's review page (#game/N) shows the game, not the match page's description. */
 body[data-review] .seo-content, body[data-review] .lang-note { display: none; }
 .lang-note { margin: 0 0 14px; font-size: 14px; }
-.account-notice { margin: 0 0 14px; }
+.account-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 14px; }
 /* Shown while the match hub's code loads. It fills the screen so the footer, like the page's own text, stays below the
    fold until the hub renders, instead of jumping down (layout shift). */
 .match-loading { margin: 0; padding: 48px 0; min-height: 100vh; text-align: center; }
