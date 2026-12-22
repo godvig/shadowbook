@@ -51,9 +51,10 @@ export function AddDialog(props: {
   }, [props.open]);
 
   const runImport = async (text: string, source: Parameters<typeof importText>[2]['source']) => {
-    const r = importText(props.lib, text, { color, source, openings: await loadOpenings() });
+    const openings = await loadOpenings().catch(() => null);
+    const r = importText(props.lib, text, { color, source, openings: openings ?? {} });
     if (r.decks.length) props.onImported(r.lib, { decks: r.write.decks, edges: r.write.edges, cards: r.write.cardsAdded, deleteCards: r.write.cardsRemoved }, r.decks[0].deck.id);
-    setNotes(importMessage(r));
+    setNotes([...importMessage(r), ...(openings ? [] : ['The opening names did not load, so a new opening may be named by its first moves. You can change the name on its page.'])]);
     return r;
   };
 

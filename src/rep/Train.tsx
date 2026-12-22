@@ -128,7 +128,8 @@ export function Train(p: TrainProps) {
   }, [asked, p.settings.engine]);
 
   const [openings, setOpenings] = useState<OpeningMap | null>(null);
-  useEffect(() => void loadOpenings().then(setOpenings), []);
+  // Without the names, a book move shows the name of your own opening.
+  useEffect(() => void loadOpenings().then(setOpenings, () => {}), []);
   const index = useMemo(() => ownMoveIndex(p.decks, p.allEdges), [p.decks, p.allEdges]);
   const bookMoves = useMemo(() => {
     if (!asked || !p.settings.showBookMoves) return [];

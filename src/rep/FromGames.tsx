@@ -33,7 +33,9 @@ export function FromGames({
   const [note, setNote] = useState('');
 
   const preview = async (picked: Game[], fetched: Fetched) => {
-    const openings = await loadOpenings();
+    const openings = await loadOpenings().catch(() => null);
+    // The names decide which games belong together.
+    if (!openings) return setNote('Your games could not be sorted into openings, because the opening names did not load. You may be offline, or a new version was just published. Reload the page and try again.');
     const colors: Color[] = color === 'both' ? ['w', 'b'] : [color];
     const built = colors.flatMap((c) => buildDecks(picked, { username: fetched.username, color: c, openings }));
     setSkip(new Set());

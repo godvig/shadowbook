@@ -78,7 +78,8 @@ Live at [shadowbook.godvig.com/world-chess-championship-2026](https://shadowbook
 
 - **Predict every game** – Gukesh, draw or Sindarov. Calls lock when the game starts; a correct call scores a point,
   two if fewer than a third of voters saw it coming. A leaderboard ranks the best predictors.
-- **A board that follows the game** – moves, clocks and results sync from the official Lichess broadcast every 30 seconds.
+- **The games from the official broadcast** – moves, clocks and results sync from Lichess every 30 seconds, and show when
+  the page is loaded.
 - **Chat pinned to moves** – every message is tagged with the move it was written at; click the tag to see the board at that
   moment. React with annotation glyphs (`!!` `!` `?` `??` `½`) and `@mention` other players.
 - **Share cards** – a 1080×1080 image of your call, or "Called it" after the game, plus link previews for the site.
@@ -106,11 +107,11 @@ src/
     storage.ts   IndexedDB cache of scouted players
     counter.ts   anonymous visit counting: what is sent, and when nothing is
   rep/           the Library: decks, PGN in and out, FSRS cards, decks built from your games (model/ is pure TypeScript)
-  live/          the match hub: Lichess login (PKCE), Supabase client, match logic, chat, stats, share cards, calendar
+  live/          the match hub: Lichess login (PKCE), database reads, match logic, chat, stats, share cards, calendar
   views/         Home → Report → Game → Debrief, and Match
   components/    Board (Lichess' Chessground)
 supabase/
-  migrations/    Postgres schema with row level security, realtime, a pg_cron job for the broadcast sync
+  migrations/    Postgres schema with row level security, a pg_cron job for the broadcast sync
   functions/     match-api: the only write path – verifies Lichess tokens, saves votes, posts and reactions, syncs the broadcast
 ```
 
@@ -119,8 +120,8 @@ supabase/
 - **Human-like play:** [maia3-js](https://www.npmjs.com/package/maia3-js) running the 5M-parameter Maia3 network with
   [ONNX Runtime Web](https://onnxruntime.ai/) (wasm). The 22 MB network is served from this site and cached by the browser.
 - **Stack:** React 19, TypeScript, Vite, deployed to GitHub Pages by GitHub Actions.
-- **Match hub backend:** [Supabase](https://supabase.com/) – Postgres with row level security (the browser can only read),
-  realtime subscriptions, one Edge Function as the only write path, and a pg_cron job that pulls the
+- **Match hub backend:** [Supabase](https://supabase.com/) – Postgres with row level security (the browser can only read,
+  with plain requests to its REST API), one Edge Function as the only write path, and a pg_cron job that pulls the
   [Lichess broadcast](https://lichess.org/api#tag/broadcasts). Setup in [`supabase/README.md`](supabase/README.md).
 - **Visit counting:** [GoatCounter](https://www.goatcounter.com/), called through its documented `/count` endpoint from
   [`src/lib/counter.ts`](src/lib/counter.ts) instead of its script, so the query string (which can hold the Lichess login
@@ -153,9 +154,10 @@ npm test           # Vitest: PGN parsing, book building, bot move selection, pre
                    # broadcast sync, chat, stats, share cards, calendar files, the Library's model and storage
 npm run typecheck
 npm run lint
+npm run build && npm run smoke   # opens the built pages in Chrome, phone width; fails when one is blank or broken
 ```
 
-CI runs all three on every push.
+CI runs all of them on every push. The smoke test uses the installed Google Chrome; set `CHROME_PATH` for another Chromium.
 
 ## Roadmap
 

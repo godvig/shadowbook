@@ -40,6 +40,7 @@ function positionAfter(line: string[]) {
   return { fen: c.fen(), turn: c.turn() as Color };
 }
 
+/** Lies in the history entry over a reload (App.tsx), so a new version of the site may read what the one before wrote. */
 export interface LibraryStart {
   prep?: Color;
   fill?: { color: Color; line: string[] };
@@ -206,6 +207,7 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
   useEffect(() => {
     if (!lib || handledStart.current || !start) return;
     handledStart.current = true;
+    history.replaceState(null, ''); // Done once, and not again when the page is reloaded.
     if (start.prep) go({ page: 'prep' });
     if (start.drill) go({ page: 'drill' });
     if (start.add) go({ page: 'add' });

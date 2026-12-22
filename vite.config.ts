@@ -5,9 +5,8 @@ import { resolve } from 'node:path';
 import { PAGES, fileFor } from './scripts/match-pages.mjs';
 
 /**
- * The match hub is a lazy chunk (App.tsx), so the start page does not carry it or the database client. On the match
- * pages it is needed at once: link it, its imports and its CSS from the HTML so they load alongside main.js instead
- * of after it.
+ * The match hub is a lazy chunk (App.tsx), so the start page does not carry it. On the match pages it is needed at
+ * once: link it, its imports and its CSS from the HTML so they load alongside main.js instead of after it.
  */
 function preloadMatchOnMatchPages(): Plugin {
   return {
