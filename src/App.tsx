@@ -1,4 +1,4 @@
-import { lazy, useEffect, useState } from 'react';
+import { lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Home } from './views/Home';
 import { Report } from './views/Report';
 import { Game, type GameSettings, type FinishedGame } from './views/Game';
@@ -16,6 +16,7 @@ import { accountSlot } from './live/account';
 import { useAccount } from './live/useAccount';
 import { AccountMenu } from './components/AccountMenu';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { openAtTop } from './lib/scroll';
 import { reloadOnce } from './lib/reloadOnce';
 
 // The Library (and its opening names) loads only when opened, so Spar and Match do not carry it.
@@ -44,13 +45,22 @@ export default function App() {
   const [view, setViewRaw] = useState<View>(() => viewFromLocation());
   // Read on the first render: the match view clears the login parameters from the address before the effects below run.
   const [backFromLogin] = useState(() => isOAuthReturn() || isLibraryOAuthReturn());
-  const account = useAccount();
+  const account = useAccount(view.name === 'match');
+  const { say } = account;
+  const forward = useRef(false);
+  /** Goes to a view. Back, Forward and the first load do not come this way. */
   const setView = (v: View) => {
+    forward.current = true;
     setViewRaw(v);
     // The match hub has its own address; everything else lives on the root, privacy as #privacy.
     const onMatch = isMatchPath(location.pathname);
     if (v.name === 'match') {
       if (!onMatch) history.pushState(null, '', MATCH_PATH);
+      else if (reviewIdFrom(location.hash) !== null) {
+        // From a game's review to the hub, which follows the address.
+        history.pushState(null, '', `${location.pathname}${location.search}`);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      }
     } else {
       // The Library keeps its own address below #library (rep/route.ts) when it is already showing.
       const target = v.name === 'privacy' ? '/#privacy' : v.name === 'library' ? (v.start || v.key || !isLibraryHash(location.hash) ? '/#library' : `/${location.hash}`) : '/';
@@ -73,6 +83,12 @@ export default function App() {
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
+  useLayoutEffect(() => {
+    if (forward.current) openAtTop();
+    forward.current = false;
+  }, [view]);
+  // A message about the account belongs to the view it was shown in.
+  useLayoutEffect(() => () => say(null), [view.name, say]);
 
   useEffect(() => {
     // The crawlable text on the match pages is only shown with the match view.
@@ -145,6 +161,11 @@ export default function App() {
         {account.notice && (
           <p className={`notice account-notice${account.notice.error ? ' error' : ''}`} role={account.notice.error ? 'alert' : 'status'}>
             {account.notice.text}
+            {account.notice.retry && (
+              <button className="btn small" onClick={account.refresh}>
+                Try again
+              </button>
+            )}
           </p>
         )}
         {view.name === 'library' && (

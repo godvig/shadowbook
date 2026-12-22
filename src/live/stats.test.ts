@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { Chess } from 'chess.js';
+import { describe, expect, it, vi } from 'vitest';
 import { matchStats } from './stats';
 import type { LiveGame } from './types';
 
@@ -23,6 +24,15 @@ describe('match stats', () => {
     expect(s.openings[0]).toEqual({ name: 'Catalan', count: 2 });
     expect(s.avgMoves).toBe(2);
     expect(s.me).toBeNull();
+  });
+
+  it('counts the moves of a broadcast from its text, without playing the games through', () => {
+    const replay = vi.spyOn(Chess.prototype, 'loadPgn');
+    const pgn = '[Event "Match"]\n[Opening "Catalan"]\n\n1. d4 { [%clk 1:59:55] } 1... Nf6 { [%clk 1:59:50] } 2. c4 $14 (2. Nf3 d5) 2... e6 { [%clk 1:58:02] } { A pause. } 3. g3 1/2-1/2';
+    const [stat] = matchStats([g(1, { result: '1/2-1/2', pgn })], {}).games;
+    expect(stat).toMatchObject({ moves: 3, firstMove: '1.d4' });
+    expect(replay).not.toHaveBeenCalled();
+    replay.mockRestore();
   });
 
   it('scores my record', () => {

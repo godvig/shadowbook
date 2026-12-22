@@ -4,7 +4,9 @@ import { LICHESS, LICHESS_CLIENT_ID } from './config';
 import { MATCH_PATH, isMatchPath } from './routes';
 
 const TOKEN_KEY = 'shadowbook.lichessToken';
+const NAME_KEY = 'shadowbook.lichessName';
 const PENDING_KEY = 'shadowbook.oauthPending';
+const BLOCKED = "You can't log in, because this browser blocks storage for the site. Allow it and try again.";
 
 export function base64url(bytes: Uint8Array): string {
   let s = '';
@@ -30,12 +32,34 @@ function store(): Storage | null {
 
 export const getToken = () => store()?.getItem(TOKEN_KEY) ?? null;
 
+/** Your Lichess name as the match server last confirmed it, so that the top bar can show it without asking. */
+export const savedName = () => store()?.getItem(NAME_KEY) ?? null;
+
+export function saveName(name: string): void {
+  try {
+    store()?.setItem(NAME_KEY, name);
+  } catch {
+    // No room: the next visit to the match hub asks for the name again.
+  }
+}
+
+/** Forgets the login in this browser. */
+export function forgetLogin(): void {
+  store()?.removeItem(TOKEN_KEY);
+  store()?.removeItem(NAME_KEY);
+}
+
+/** Goes to Lichess to log in. Throws when the browser cannot keep a login. */
 export async function login(): Promise<void> {
   const verifier = random(48);
   const state = random(16);
   // Remember which language's match page the visitor logged in from, to send them back there.
   const returnTo = isMatchPath(location.pathname) ? location.pathname : undefined;
-  sessionStorage.setItem(PENDING_KEY, JSON.stringify({ verifier, state, returnTo }));
+  try {
+    sessionStorage.setItem(PENDING_KEY, JSON.stringify({ verifier, state, returnTo }));
+  } catch {
+    throw new Error(BLOCKED);
+  }
   const q = new URLSearchParams({
     response_type: 'code',
     client_id: LICHESS_CLIENT_ID,
@@ -66,6 +90,9 @@ export async function completeLogin(): Promise<string | null> {
   sessionStorage.removeItem(PENDING_KEY);
   history.replaceState(null, '', pending?.returnTo && isMatchPath(pending.returnTo) ? pending.returnTo : MATCH_PATH);
   if (!code || !pending || pending.state !== state) throw new Error('Lichess login was cancelled or expired. Try again.');
+  const noAnswer = (): never => {
+    throw new Error("You are not logged in. Lichess didn't answer. Check your connection and try again.");
+  };
   const res = await fetch(`${LICHESS}/api/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -76,15 +103,19 @@ export async function completeLogin(): Promise<string | null> {
       redirect_uri: redirectUri(),
       client_id: LICHESS_CLIENT_ID,
     }),
-  });
+  }).catch(noAnswer);
   if (!res.ok) throw new Error('Lichess did not accept the login. Try again.');
-  const { access_token } = (await res.json()) as { access_token: string };
-  store()?.setItem(TOKEN_KEY, access_token);
+  const { access_token } = (await res.json().catch(noAnswer)) as { access_token: string };
+  try {
+    localStorage.setItem(TOKEN_KEY, access_token);
+  } catch {
+    throw new Error(BLOCKED);
+  }
   return access_token;
 }
 
 export async function logout(): Promise<void> {
   const token = getToken();
-  store()?.removeItem(TOKEN_KEY);
+  forgetLogin();
   if (token) await fetch(`${LICHESS}/api/token`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }).catch(() => {});
 }

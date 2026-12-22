@@ -3,6 +3,7 @@ import { Board } from '../components/Board';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { sansToUcis } from '../lib/chess';
 import { MAIA_ELO_MAX } from '../lib/maia';
+import { openAtTop } from '../lib/scroll';
 import { demoOpponent, scout, type Opponent } from '../lib/opponent';
 import { availablePresets, bookExit, loadPreset, type PresetId } from '../lib/presets';
 import { reloadOnce } from '../lib/reloadOnce';
@@ -10,13 +11,14 @@ import { SourceError } from '../lib/sources';
 import * as api from '../live/api';
 import { getToken, login } from '../live/lichessAuth';
 import type { Account } from '../live/useAccount';
-import { championOf, clocksAt, countdown, pointsFor, fmtScore, isOpen, keepUnchanged, loadState, matchScore, moveLabel, nextGame, percentages, positionAt, sanMoves, stepKey, winnerOf } from '../live/match';
+import { calledTheMatch, canStillChange, championOf, clocksAt, countdown, pointsFor, fmtScore, isOpen, keepUnchanged, loadState, matchScore, moveLabel, nextGame, percentages, positionAt, sanMoves, stepKey, winnerOf } from '../live/match';
 import { NAMES, type Finalist, type LiveGame, type Me, type Message, type Pick, type SyncSettings } from '../live/types';
 import type { Color } from '../lib/types';
 import type { GameSettings } from './Game';
 import { canvasBlob, drawCard, loadCardFonts, shareText, shareUrl, xIntent, type CardData } from '../live/share';
 import { buildIcs, downloadIcs } from '../live/calendar';
-import { matchLang } from '../live/routes';
+import { RESULT } from '../live/result';
+import { MATCH_PAGES, matchLang } from '../live/routes';
 import { matchStats } from '../live/stats';
 import { GLYPHS, GLYPH_MEANING, mentions, reactionsByMessage, segments, type Glyph, type Reaction } from '../live/chat';
 import { CallCell, PlayerName, PREF, useStoredFlag } from '../live/bits';
@@ -38,12 +40,14 @@ const PICKS: { pick: Pick; label: string }[] = [
 const PAWN =
   'M-50,0 L-50,-12 Q-50,-18 -44,-18 L44,-18 Q50,-18 50,-12 L50,0 Z M-34,-18 C-30,-50 -22,-74 -14,-96 L14,-96 C22,-74 30,-50 34,-18 Z M-30,-100 Q-30,-108 -22,-108 L22,-108 Q30,-108 30,-100 Q30,-94 22,-94 L-22,-94 Q-30,-94 -30,-100 Z M-12,-108 L12,-108 L10,-116 L-10,-116 Z M-24,-132 a24,24 0 1,0 48,0 a24,24 0 1,0 -48,0 Z';
 
-function useNow(ms = 1000) {
+/** The time, which only moves on while `ticking`: every step draws the whole hub again. */
+function useNow(ticking: boolean) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), ms);
+    if (!ticking) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
-  }, [ms]);
+  }, [ticking]);
   return now;
 }
 
@@ -62,7 +66,7 @@ export function Match({
   /** The Lichess account, held by the app; its menu is in the top bar. */
   account: Account;
 }) {
-  const { me, refresh: refreshMe } = account;
+  const { me, refresh: refreshMe, problem } = account;
   const [games, setGames] = useState<LiveGame[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [reactions, setReactions] = useState<Reaction[]>([]);
@@ -83,20 +87,22 @@ export function Match({
     availablePresets().then(setPresets);
   }, []);
   const [sparRow, setSparRow] = useState<number | null>(null);
-  const now = useNow();
 
+  /** Some of the numbers did not come. They are read again until all of them are here. */
+  const [missing, setMissing] = useState(false);
   const refreshStats = useCallback(() => {
-    api.loadTally().then(setTally).catch(() => {});
-    api.loadMatchTally().then(setMatchTally).catch(() => {});
-    api.loadMatchWinner().then(setMatchWinner).catch(() => {});
-    api.loadLeaderboard().then(setLeaders).catch(() => {});
-  }, []);
-  // Nothing is pushed to the page: what you change yourself is read again.
-  const refreshChat = useCallback(() => {
-    Promise.all([api.loadMessages().then(setMessages), api.loadReactions().then(setReactions)]).catch(() =>
-      setChatNotice('Your change was saved, but the chat could not be read again because the match server did not answer. Reload the page to see it.'),
+    Promise.all([api.loadTally().then(setTally), api.loadMatchTally().then(setMatchTally), api.loadMatchWinner().then(setMatchWinner), api.loadLeaderboard().then(setLeaders)]).then(
+      () => setMissing(false),
+      () => setMissing(true),
     );
   }, []);
+  // Nothing is pushed to the page: what you change yourself is read again.
+  const readChat = useCallback(() => Promise.all([api.loadMessages().then(setMessages), api.loadReactions().then(setReactions)]), []);
+  const refreshChat = useCallback(() => {
+    readChat().catch(() =>
+      setChatNotice('Your change was saved, but the chat could not be read again because the match server did not answer. Reload the page to see it.'),
+    );
+  }, [readChat]);
   const refreshGames = useCallback(() => {
     api.loadGames().then((read) => setGames((shown) => keepUnchanged(shown, read))).catch(() => {});
     refreshStats();
@@ -139,22 +145,31 @@ export function Match({
   const failedNote = (
     <div className="lv-notice lv-failed" role="alert">
       <p>The match data could not be fetched. Check your connection and try again.</p>
-      <button className="btn" onClick={() => setAttempt((n) => n + 1)}>
+      <button
+        className="btn"
+        onClick={() => {
+          setAttempt((n) => n + 1);
+          if (account.notice?.retry) refreshMe();
+        }}
+      >
         Try again
       </button>
     </div>
   );
 
+  const score = matchScore(games);
+  const shownScore = status === 'ready' ? score : RESULT?.score;
+  const champion = RESULT?.winner ?? championOf(score, matchWinner);
+  const running = canStillChange(games, champion);
+  useEffect(refreshStats, [refreshStats]);
   useEffect(() => {
-    refreshStats();
+    if (!running && !missing) return;
     const poll = setInterval(refreshStats, 20_000);
     return () => clearInterval(poll);
-  }, [refreshStats]);
-
-  const score = matchScore(games);
+  }, [running, missing, refreshStats]);
+  const now = useNow(running);
   const next = nextGame(games, now);
   const played = games.filter((g) => g.status === 'finished').length;
-  const champion = championOf(score, matchWinner);
   const live = games.find((g) => g.status === 'live') ?? null;
 
   // Start a sparring game from a match game: the moves up to where it left the bot's pre-match book
@@ -197,6 +212,7 @@ export function Match({
     e.preventDefault();
     history.pushState({ fromHub: true }, '', `${location.pathname}${location.search}${reviewHash(id)}`);
     setReviewId(id);
+    openAtTop();
   };
   const leaveReview = () => {
     // Back to the hub the way we came, so Forward still works; a review opened from a link replaces itself.
@@ -204,6 +220,7 @@ export function Match({
     else {
       history.replaceState(null, '', `${location.pathname}${location.search}`);
       setReviewId(null);
+      openAtTop();
     }
   };
 
@@ -258,6 +275,7 @@ export function Match({
           </ErrorBoundary>
         ) : (
           <div className="lv-card">
+            <h1 className="sr-only">Game {reviewId}</h1>
             {status === 'failed' ? (
               failedNote
             ) : (
@@ -274,24 +292,34 @@ export function Match({
 
   /** Does something in your name and says what went wrong. True when it worked. */
   const guard = async (fn: () => Promise<unknown>, say = setNotice) => {
-    if (!getToken()) {
-      await login();
-      return false;
-    }
     try {
       say('');
+      if (!getToken()) {
+        await login();
+        return false;
+      }
       await fn();
       return true;
     } catch (e) {
-      say((e as Error).message);
+      say(problem(e));
       return false;
     }
   };
-  /** For what changes the chat: the chat is read again afterwards. */
-  const guardChat = (fn: () => Promise<unknown>) => guard(async () => { await fn(); refreshChat(); }, setChatNotice);
+  /** For what changes the chat, which is read again afterwards. Also when it failed: without an answer it may have been saved. */
+  const guardChat = (fn: () => Promise<unknown>) =>
+    guard(
+      () =>
+        fn().then(refreshChat, (e) => {
+          readChat().catch(() => {});
+          throw e;
+        }),
+      setChatNotice,
+    );
 
   return (
     <div className="live">
+      {/* The match pages have their heading in the text further down. The app's other addresses do not. */}
+      {!document.getElementById('seo-h') && <h1 className="sr-only">{MATCH_PAGES.en.title}</h1>}
       <section className="lv-banner" aria-label="Match">
         <svg className="lv-stage" viewBox="0 0 1440 640" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
           <defs>
@@ -340,13 +368,13 @@ export function Match({
           <p className="lv-eyebrow">Geneva · {next ? `${next.label} next` : played ? `${played} of 14 played` : '14 games'}</p>
           <h2 className="lv-name gold">Gukesh</h2>
           <PlayerMark tone="gold" initials="GD" country="IND" label="Gukesh Dommaraju, India" bands={['#ff9933', '#ffffff', '#138808']} />
-          <span className="lv-score">{status === 'ready' ? fmtScore(score.gukesh) : '–'}</span>
+          <span className="lv-score">{shownScore ? fmtScore(shownScore.gukesh) : '–'}</span>
         </div>
         <div className="lv-side lv-right">
           <p className="lv-eyebrow">World Championship 2026</p>
           <h2 className="lv-name blue">Sindarov</h2>
           <PlayerMark tone="blue" initials="JS" country="UZB" label="Javokhir Sindarov, Uzbekistan" bands={['#0099b5', '#ffffff', '#1eb53a']} />
-          <span className="lv-score">{status === 'ready' ? fmtScore(score.sindarov) : '–'}</span>
+          <span className="lv-score">{shownScore ? fmtScore(shownScore.sindarov) : '–'}</span>
         </div>
         <div className="lv-cta">
           <a className="btn primary" href="#predict">
@@ -406,7 +434,8 @@ export function Match({
       <MatchWinnerCard
         games={games}
         tally={matchTally}
-        winner={matchWinner}
+        winner={champion}
+        inDatabase={matchWinner}
         me={me}
         now={now}
         onPick={(p) =>
@@ -427,6 +456,7 @@ export function Match({
         onReport={(id) => guardChat(async () => { await api.report(id); setChatNotice('Thanks. The report was sent to the moderators.'); })}
         onReact={(id, glyph) => guardChat(() => api.react(id, glyph))}
         reviewLink={(id) => ({ href: reviewHash(id), onClick: openReview(id) })}
+        onLogin={() => guard(login, setChatNotice)}
         me={me} onPost={(gid, ply, body) => guardChat(() => api.post(gid, ply, body))} onHide={(id) => guardChat(() => api.adminHide(id))} onBan={(id) => guardChat(() => api.adminBan(id))} />
 
       <StatsSection games={games} tally={tally} me={me} />
@@ -565,7 +595,7 @@ export function Match({
 function PredictCard({ loaded, game, tally, me, now, onPick }: { loaded: boolean; game: LiveGame | null; tally?: Partial<Record<Pick, number>>; me: Me | null; now: number; onPick: (p: Pick) => void }) {
   const pct = percentages(tally ?? {});
   const total = (tally?.gukesh ?? 0) + (tally?.draw ?? 0) + (tally?.sindarov ?? 0);
-  const mine = game && me?.predictions.find((p) => p.game_id === game.id)?.pick;
+  const mine = game && me?.predictions?.find((p) => p.game_id === game.id)?.pick;
   return (
     <section id="predict" className="lv-card lv-hero gold" aria-labelledby="lv-pred-h">
       <div className="lv-head">
@@ -684,6 +714,7 @@ function LiveRoom({
   notice,
   onReact,
   onReport,
+  onLogin,
   me,
   onPost,
   onHide,
@@ -698,6 +729,7 @@ function LiveRoom({
   notice: string;
   onReact: (messageId: number, glyph: Glyph) => void;
   onReport: (messageId: number) => void;
+  onLogin: () => void;
   me: Me | null;
   /** True when the message was sent. */
   onPost: (gameId: number | null, ply: number, body: string) => Promise<boolean>;
@@ -722,7 +754,7 @@ function LiveRoom({
   const analysis = useAnalysis(game?.id ?? null, game?.pgn ?? '', ply, { engineOn, autoLocal: false });
   const shownEval = analysis.state?.evals[ply];
   const best = engineOn && arrowOn ? shownEval?.best : undefined;
-  const pos = positionAt(sans, ply);
+  const pos = useMemo(() => positionAt(sans, ply), [sans, ply]);
   const clocks = clocksAt(game?.pgn ?? '', ply);
   const [draft, setDraft] = useState('');
   const list = useRef<HTMLDivElement>(null);
@@ -939,21 +971,21 @@ function LiveRoom({
         )}
         <form className="lv-send" onSubmit={send}>
           {game && <span className="tag">@ {moveLabel(sans, sans.length)}</span>}
-          {me ? (
-            <>
-              <label className="lv-input grow">
-                <span className="sr-only">Message</span>
-                <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={500} placeholder={`Message ${channels.find((c) => c.id === active)?.name ?? ''}`} />
-              </label>
-              <button className="btn primary small">Send</button>
-            </>
+          {/* A login can expire while you write: what you have written stays. */}
+          {me || draft ? (
+            <label className="lv-input grow">
+              <span className="sr-only">Message</span>
+              <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={500} placeholder={`Message ${channels.find((c) => c.id === active)?.name ?? ''}`} />
+            </label>
           ) : (
-            <>
-              <span className="lv-muted grow">Guests can read. Log in to post.</span>
-              <button type="button" className="btn primary small" onClick={() => login()}>
-                Log in with Lichess
-              </button>
-            </>
+            <span className="lv-muted grow">Guests can read. Log in to post.</span>
+          )}
+          {me ? (
+            <button className="btn primary small">Send</button>
+          ) : (
+            <button type="button" className="btn primary small" onClick={onLogin}>
+              Log in with Lichess
+            </button>
           )}
         </form>
       </div>
@@ -1092,10 +1124,9 @@ function SyncPanel({ guard, onSynced }: { guard: (fn: () => Promise<unknown>) =>
 
 /** "You called game N": shown for the latest finished game the user got right. */
 function CalledIt({ games, me, tally }: { games: LiveGame[]; me: Me | null; tally: Record<number, Partial<Record<Pick, number>>> }) {
-  if (!me) return null;
   const hit = [...games]
     .reverse()
-    .find((g) => g.status === 'finished' && me.predictions.some((p) => p.game_id === g.id && p.pick === winnerOf(g)));
+    .find((g) => g.status === 'finished' && me?.predictions?.some((p) => p.game_id === g.id && p.pick === winnerOf(g)));
   if (!hit) return null;
   const pick = winnerOf(hit) as Pick;
   const pct = percentages(tally[hit.id] ?? {});
@@ -1295,6 +1326,7 @@ function MatchWinnerCard({
   games,
   tally,
   winner,
+  inDatabase,
   me,
   now,
   onPick,
@@ -1302,6 +1334,7 @@ function MatchWinnerCard({
   games: LiveGame[];
   tally: Partial<Record<Finalist, number>>;
   winner: Finalist | null;
+  inDatabase: Finalist | null;
   me: Me | null;
   now: number;
   onPick: (p: Finalist) => void;
@@ -1316,7 +1349,7 @@ function MatchWinnerCard({
       <div className="lv-head">
         <h2 id="lv-winner-h">{winner ? `${NAMES[winner]} is world champion` : 'Who wins the match?'}</h2>
         <span className="mono">
-          {winner ? (mine ? (mine === winner ? 'you called it · +3 points' : 'not this time') : '') : open ? 'locks at game 1 · +3 points if right' : 'locked'}
+          {winner ? calledTheMatch(mine, winner, inDatabase) : open ? 'locks at game 1 · +3 points if right' : 'locked'}
         </span>
       </div>
       <div className="lv-winner-picks" role="group" aria-label="Match winner">

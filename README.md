@@ -41,8 +41,9 @@ Requires Node 20+. `npm run build` produces a static site in `dist/` that can be
 - **Debrief** – where their book ended, whether you surprised them with a move they had never faced, the moves that
   cost you the most (with what a strong human would have played), PGN export and one-click Lichess analysis.
 - **Rematch from the critical moment** – replay from the move where their preparation ended.
-- **Private by design** – everything runs in your browser. Games are cached locally in IndexedDB; nothing is sent to
-  any server except the public chess.com/Lichess APIs.
+- **Private by design** – sparring and the Library run in your browser. Games come straight from the public
+  chess.com/Lichess APIs and are cached locally in IndexedDB. Neither contacts the match hub's server, even when you are
+  logged in there. Visits are counted anonymously.
 - **Works without an account** – chess.com and Lichess games are public, a PGN upload works for anything else.
 - **Spar like Gukesh or Sindarov** – two preset bots for the 2026 World Championship. Each opens with the moves the
   player chose in their classical over-the-board games of 2024–2026, as often as they chose them, then hands over to
@@ -163,8 +164,8 @@ CI runs all of them on every push. The smoke test uses the installed Google Chro
 
 - [x] Spar any chess.com / Lichess player, scouting report, debrief
 - [x] World Championship match hub: predictions, live board, chat pinned to moves, share cards
-- [ ] Your own repertoire with spaced-repetition review (FSRS) – positions, not lines
-- [ ] "Where your book meets theirs": compare your repertoire with an opponent's games before the game
+- [x] Your own repertoire with spaced-repetition review (FSRS) – positions, not lines
+- [x] "Where your book meets theirs": compare your repertoire with an opponent's games before the game
 - [ ] Turn debrief findings into review cards automatically
 - [ ] Clocks and premoves
 - [ ] Stockfish analysis next to Maia in the debrief
@@ -177,7 +178,7 @@ Shadowbook is free, with no ads. If it helps your chess, you can [buy me a coffe
 
 ## How it is built
 
-Shadowbook is built with AI assistance (Claude Code).
+Shadowbook is built with AI assistance (Claude Code). The architecture and the decisions are Adam Englund's.
 
 ## License
 

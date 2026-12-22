@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DrawShape } from '@lichess-org/chessground/draw';
 import { Board } from '../components/Board';
 import type { PresetId } from '../lib/presets';
+import { distanceInto } from '../lib/scroll';
 import type { Color } from '../lib/types';
 import { MARK_NAME, type Mark } from '../eval/marks';
 import type { PosEval } from '../eval/types';
@@ -63,12 +64,9 @@ export default function GameReview({ game, tally, presets, actions }: { game: Li
   const list = useRef<HTMLOListElement>(null);
   const go = (p: number | null) => setPinned(p !== null && p >= last && live ? null : p);
 
-  // Braces matter: scrollTo returns a Promise in newer browsers, and an effect must not return one.
   useEffect(() => {
-    window.scrollTo({ top: 0 });
-  }, [game.id]);
-  useEffect(() => {
-    list.current?.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
+    const move = list.current?.querySelector('.on');
+    if (move) list.current!.scrollTop += distanceInto(list.current!.getBoundingClientRect(), move.getBoundingClientRect());
   }, [ply]);
 
   const shapes: DrawShape[] = [];

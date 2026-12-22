@@ -80,7 +80,7 @@
 .lv-pick:hover { border-color: var(--lv-text2); }
 
 .lv-form { display: flex; flex-wrap: wrap; gap: 10px; }
-.lv-input { flex: 1 1 180px; display: flex; }
+.lv-input { flex: 1 1 180px; max-width: 100%; display: flex; }
 .lv-input input { flex: 1; min-width: 0; min-height: 48px; padding: 0 14px; border-radius: var(--radius-control); border: 1px solid var(--field-border); background: var(--bg); color: var(--lv-text); font: 16px var(--lv-sans); }
 .lv-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .lv-chip-btn { min-height: 44px; padding: 0 14px; border-radius: var(--radius-pill); border: 1px solid var(--lv-line2); background: var(--bg); color: var(--lv-text); font: 500 14px var(--lv-sans); cursor: pointer; }

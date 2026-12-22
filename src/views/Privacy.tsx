@@ -1,11 +1,6 @@
 // Privacy notice for Shadowbook and Shadowbook Live. Plain language; it describes what the code actually does.
-import { useEffect } from 'react';
 
 export function Privacy({ onBack }: { onBack: () => void }) {
-  // Braces matter: scrollTo returns a Promise in newer browsers, and an effect must not return one.
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, []);
   return (
     <article className="privacy">
       <button className="link" onClick={onBack}>
@@ -50,8 +45,13 @@ export function Privacy({ onBack }: { onBack: () => void }) {
           with a timestamp. Nothing else: no e-mail address, no password, no rating.
         </li>
         <li>
-          <strong>Your Lichess login:</strong> Lichess gives your browser a token that only proves who you are. It is kept in your browser; our server uses
-          it to check your username with Lichess and does not store it. Logging out revokes it.
+          <strong>Your Lichess login:</strong> Lichess gives your browser a token that only proves who you are. The token and your Lichess name are kept
+          in this browser (localStorage), so the menu at the top can show your name without asking anyone. Our server uses the token to check your
+          username with Lichess and does not store it. Logging out revokes the token and removes both from this browser.
+        </li>
+        <li>
+          <strong>When our server is contacted:</strong> only from the match hub, and when you choose "Download my data" or "Delete my account" in that
+          menu. Sparring and the Library never contact it.
         </li>
         <li>
           <strong>What is public:</strong> your username, your messages and reactions, and your points on the leaderboard. Your individual predictions are
@@ -63,8 +63,8 @@ export function Privacy({ onBack }: { onBack: () => void }) {
         </li>
         <li>
           <strong>How long:</strong> until you delete your account, or until it has not been used for three months, whichever comes first. Every visit
-          while logged in resets that clock. Nothing is removed for inactivity before 31 March 2027, so the match stays readable as an archive until
-          then. Removing an account removes its predictions, messages, reactions and reports with it; only anonymous totals (such as how many
+          to the match hub while logged in resets that clock. Nothing is removed for inactivity before 31 March 2027, so the match stays readable as
+          an archive until then. Removing an account removes its predictions, messages, reactions and reports with it; only anonymous totals (such as how many
           people called a draw) are kept.
         </li>
       </ul>

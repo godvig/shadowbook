@@ -168,3 +168,16 @@ describe('loadPreset', () => {
     expect(o.games).toHaveLength(3);
   });
 });
+
+describe('a bot whose games cannot be fetched', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    ['is offline', async () => { throw new TypeError('Failed to fetch'); }],
+    ['finds no file', async () => new Response('', { status: 404 })],
+    ['gets half a file', async () => new Response('{"games":[', { status: 200 })],
+  ])("says so in the app's words when the browser %s", async (_, answer) => {
+    vi.stubGlobal('fetch', answer);
+    await expect(loadPreset('gukesh')).rejects.toThrow("The bot's games could not be loaded. Check your connection and try again.");
+  });
+});

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { callLabel, championOf, keepUnchanged, loadState, communityCall, countdown, stepKey, fmtScore, isOpen, matchScore, moveLabel, nextGame, percentages, pointsFor, positionAt, sanMoves, winnerOf } from './match';
+import { callLabel, calledTheMatch, canStillChange, championOf, keepUnchanged, loadState, communityCall, countdown, stepKey, fmtScore, isOpen, matchScore, moveLabel, nextGame, percentages, pointsFor, positionAt, sanMoves, winnerOf } from './match';
 import { base64url, challengeFor } from './lichessAuth';
 import type { LiveGame } from './types';
 
@@ -141,6 +141,36 @@ describe('championOf', () => {
   });
   it('follows the result the admin set, as after a tiebreak', () => {
     expect(championOf({ gukesh: 7, sindarov: 7 }, 'gukesh')).toBe('gukesh');
+  });
+});
+
+describe('your pick for the match', () => {
+  it('names the points only once the database has the winner, which is when the leaderboard counts them', () => {
+    expect(calledTheMatch('sindarov', 'sindarov', 'sindarov')).toBe('you called it · +3 points');
+    expect(calledTheMatch('sindarov', 'sindarov', null)).toBe('you called it');
+  });
+
+  it('says so when it was wrong, and nothing without a pick', () => {
+    expect(calledTheMatch('gukesh', 'sindarov', 'sindarov')).toBe('not this time');
+    expect(calledTheMatch(null, 'sindarov', 'sindarov')).toBe('');
+  });
+});
+
+describe('what can still change by itself', () => {
+  const at = (...status: LiveGame['status'][]) => status.map((s, i) => ({ id: i + 1, status: s }) as LiveGame);
+
+  it('is a game being played, or one that waits to be', () => {
+    expect(canStillChange(at('finished', 'live'), null)).toBe(true);
+    expect(canStillChange(at('finished', 'scheduled'), null)).toBe(true);
+  });
+
+  it('is nothing between the last game and a result, and nothing before the games are here', () => {
+    expect(canStillChange(at('finished', 'finished'), null)).toBe(false);
+    expect(canStillChange([], null)).toBe(false);
+  });
+
+  it('is nothing once the match is decided, even with a game that was never played', () => {
+    expect(canStillChange(at('finished', 'scheduled'), 'sindarov')).toBe(false);
   });
 });
 
