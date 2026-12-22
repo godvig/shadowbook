@@ -180,7 +180,7 @@ export function Match({
     try {
       setNotice('');
       const ucis = sansToUcis(sanMoves(g.pgn));
-      const [before, withMatch] = await Promise.all([loadPreset(bot), loadPreset(bot, games)]);
+      const [before, withMatch] = await Promise.all([loadPreset(bot, []), loadPreset(bot, games)]);
       const n = bookExit(before.book, you === 'w' ? 'b' : 'w', ucis);
       onSpar(withMatch, { you, elo: MAIA_ELO_MAX, yourElo: 1500, useBook: true }, ucis.slice(0, n));
     } catch (e) {
@@ -244,7 +244,7 @@ export function Match({
           const bot = c === 'w' ? g.white : g.black;
           if (!bot || !presets.includes(bot)) return ucis.length;
           try {
-            return bookExit((await loadPreset(bot)).book, c, ucis);
+            return bookExit((await loadPreset(bot, [])).book, c, ucis);
           } catch {
             return ucis.length;
           }

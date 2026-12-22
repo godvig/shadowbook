@@ -167,6 +167,37 @@ describe('loadPreset', () => {
     expect(fetch).toHaveBeenCalledWith('/presets/sindarov.json');
     expect(o.games).toHaveLength(3);
   });
+
+  describe('with this match in a file of its own', () => {
+    const played = { id: 1, white: 'sindarov', black: 'gukesh', status: 'finished', result: '1-0', starts_at: null, pgn: '1. e4 e5 2. Nf3 Nc6' };
+    /** A newly opened tab, where nothing is read yet. */
+    const tab = async (archive: () => Response | Promise<Response>) => {
+      vi.stubGlobal('fetch', async (url: string) => (url === '/match/wcc2026.json' ? archive() : Response.json(file())));
+      vi.resetModules();
+      return import('./presets');
+    };
+
+    it('knows the games of this match wherever it is opened', async () => {
+      const { loadPreset } = await tab(() => Response.json({ games: [played] }));
+      const o = await loadPreset('sindarov');
+      expect(o.games).toHaveLength(4);
+      expect(o.preset?.matchGames).toBe(1);
+    });
+
+    it('can be had as it was before the match', async () => {
+      const { loadPreset } = await tab(() => Response.json({ games: [played] }));
+      expect((await loadPreset('sindarov', [])).games).toHaveLength(3);
+    });
+
+    it.each([
+      ['is not there', () => new Response('', { status: 404 })],
+      ['is half a file', () => new Response('{"games":[')],
+      ['cannot be fetched', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ])('plays without them when the file %s', async (_, archive) => {
+      const { loadPreset } = await tab(archive);
+      expect((await loadPreset('sindarov')).games).toHaveLength(3);
+    });
+  });
 });
 
 describe('a bot whose games cannot be fetched', () => {

@@ -1,7 +1,7 @@
 {
   "name": "Shadowbook",
   "short_name": "Shadowbook",
-  "description": "Chess opponent prep: spar against anyone's openings, and follow the World Championship match.",
+  "description": "Chess opponent prep: spar against anyone's openings, train your own, and replay the 2026 World Championship match.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -13,7 +13,8 @@
     { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Match", "short_name": "Match", "url": "/world-chess-championship-2026/", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
-    { "name": "Spar", "short_name": "Spar", "url": "./", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
+    { "name": "Spar", "short_name": "Spar", "url": "./", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Library", "short_name": "Library", "url": "/#library", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "World Championship 2026", "short_name": "Match", "url": "/world-chess-championship-2026/", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
   ]
 }

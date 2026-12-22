@@ -260,6 +260,17 @@ cg-board square.check { background: radial-gradient(ellipse at center, rgba(255,
 .seo-content h2 { color: var(--text); font-size: 16px; margin: 20px 0 6px; }
 .seo-content h3 { color: var(--text); font-family: inherit; font-size: 15px; font-weight: 700; letter-spacing: normal; margin: 14px 0 2px; }
 .seo-content p { margin: 4px 0 10px; }
+/* The games, for readers without JavaScript. The app has a list of its own. */
+@media (scripting: enabled) { .seo-games { display: none; } }
+.seo-games table { width: 100%; border-collapse: collapse; }
+.seo-games :is(th, td) { padding: 6px 12px 6px 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
+/* Phones: the opening gets a line of its own under the names and the result. */
+@media (max-width: 560px) {
+  .seo-games :is(table, thead, tbody) { display: block; }
+  .seo-games tr { display: grid; grid-template-columns: 3.5rem 1fr 1fr 4rem; padding: 4px 0; border-top: 1px solid var(--line); }
+  .seo-games :is(th, td) { padding: 1px 0; border: 0; }
+  .seo-games :is(th, td):last-child { grid-column: 2 / -1; }
+}
 .seo-content a { color: var(--blue); }
 .seo-content code { font-family: 'JetBrains Mono', monospace; font-size: 13px; }
 body:not([data-view='match']) .seo-content { display: none; }
