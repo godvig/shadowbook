@@ -70,32 +70,30 @@ back just before you would forget it: soon after a miss, further apart each time
 - **Your book vs theirs** – before a game, see where your book meets a scouted opponent's openings and train those
   positions.
 
-### Shadowbook Live – the World Championship match hub
+### The 2026 World Championship match
 
-A second tab built for Gukesh vs Sindarov (Geneva, 2026): a place to follow the match, call every game and talk about it.
-Live at [shadowbook.godvig.com/world-chess-championship-2026](https://shadowbook.godvig.com/world-chess-championship-2026/)
+Gukesh vs Sindarov (Geneva, 2026) had its own tab while it was played: people called every game and talked about it,
+move by move. Sindarov won 7½–5½, and the tab is now an archive of the match, at
+[shadowbook.godvig.com/world-chess-championship-2026](https://shadowbook.godvig.com/world-chess-championship-2026/)
 (and in [Swedish](https://shadowbook.godvig.com/sv/schack-vm-2026/), [Uzbek](https://shadowbook.godvig.com/uz/shaxmat-jahon-chempionati-2026/) and [Hindi](https://shadowbook.godvig.com/hi/vishwa-shatranj-championship-2026/)), each a static, crawlable page with event structured data that the app mounts on. The pages and the sitemap are written by `npm run match-pages` from the texts in `scripts/match-pages.mjs`; the app itself is in English.
 
-![Match hub: score, predictions and sparring](docs/match-hub.png)
+![The result and the 13 games](docs/match-hub.png)
 
-- **Predict every game** – Gukesh, draw or Sindarov. Calls lock when the game starts; a correct call scores a point,
-  two if fewer than a third of voters saw it coming. A leaderboard ranks the best predictors.
-- **The games from the official broadcast** – moves, clocks and results sync from Lichess every 30 seconds, and show when
-  the page is loaded.
-- **Chat pinned to moves** – every message is tagged with the move it was written at; click the tag to see the board at that
-  moment. React with annotation glyphs (`!!` `!` `?` `??` `½`) and `@mention` other players.
-- **Share cards** – a 1080×1080 image of your call, or "Called it" after the game, plus link previews for the site.
-- **Match stats** – results, how often the crowd was right, openings and first moves, and your own record.
-- **Calendar reminders** – an `.ics` file with an alarm 30 minutes before each game locks.
-- **Spar the opening** – jump from the match straight into a sparring game against anyone.
+- **All 13 games** – who won, the opening, a review and "Spar this opening". They come from a file of the site's own, so
+  the page works without the match server.
 - **Game review** – every game has its own page (`#game/N`): the whole game with clocks, an evaluation bar and graph,
   Lichess-style marks (?! ? ?? and "!" for an only move), and buttons to play on from any position against the
-  players' bots, train the opening or add it to your Library. The live board on the hub has the evaluation bar too.
+  players' bots, train the opening or add it to your Library.
+- **Openings and length** – which openings and first moves they chose, and how long the games were.
+- **The chat, as it was** – every message is tagged with the move it was written at; press the tag to see that position on
+  the board. The chat and the leaderboard come from the match server once the page is shown, and are left out when it does
+  not answer. The page no longer takes calls or messages.
+- **Your data stays yours** – if you took part, log in with Lichess (OAuth PKCE – no password ever touches the site) to
+  download or delete what you left.
 
-![Live board and chat pinned to moves](docs/match-board.png)
+![A position from the match beside the chat about it](docs/match-board.png)
 
-*Screenshots use sample data.* Anyone can follow along; predicting and chatting use "Log in with Lichess"
-(OAuth PKCE – no password ever touches the site).
+*The chat and the leaderboard in the picture are made up.*
 
 ## Architecture
 
@@ -109,7 +107,7 @@ src/
     storage.ts   IndexedDB cache of scouted players
     counter.ts   anonymous visit counting: what is sent, and when nothing is
   rep/           the Library: decks, PGN in and out, FSRS cards, decks built from your games (model/ is pure TypeScript)
-  live/          the match hub: Lichess login (PKCE), database reads, match logic, chat, stats, share cards, calendar
+  live/          the match: its games from a file, the chat and leaderboard from the database, Lichess login (PKCE)
   views/         Home → Report → Game → Debrief, and Match
   components/    Board (Lichess' Chessground)
 supabase/
@@ -123,8 +121,8 @@ supabase/
   [ONNX Runtime Web](https://onnxruntime.ai/) (wasm). The 22 MB network is served from this site and cached by the browser.
 - **Stack:** React 19, TypeScript, Vite, deployed to GitHub Pages by GitHub Actions.
 - **Match hub backend:** [Supabase](https://supabase.com/) – Postgres with row level security (the browser can only read,
-  with plain requests to its REST API), one Edge Function as the only write path, and a pg_cron job that pulls the
-  [Lichess broadcast](https://lichess.org/api#tag/broadcasts). Setup in [`supabase/README.md`](supabase/README.md).
+  with plain requests to its REST API), one Edge Function as the only write path, and a pg_cron job that pulled the
+  [Lichess broadcast](https://lichess.org/api#tag/broadcasts) during the match. Setup in [`supabase/README.md`](supabase/README.md).
 - **Visit counting:** [GoatCounter](https://www.goatcounter.com/), called through its documented `/count` endpoint from
   [`src/lib/counter.ts`](src/lib/counter.ts) instead of its script, so the query string (which can hold the Lichess login
   code) is never sent. No cookies; only the published site is counted, and not at all with Do Not Track on.
@@ -154,7 +152,7 @@ supabase/
 
 ```bash
 npm test           # Vitest: PGN parsing, book building, bot move selection, presets, match logic,
-                   # broadcast sync, chat, stats, share cards, calendar files, the Library's model and storage
+                   # the match archive, chat, stats, broadcast sync, the Library's model and storage
 npm run typecheck
 npm run lint
 npm run build && npm run smoke   # opens the built pages in Chrome, phone width; fails when one is blank or broken
@@ -165,13 +163,13 @@ CI runs all of them on every push. The smoke test uses the installed Google Chro
 ## Roadmap
 
 - [x] Spar any chess.com / Lichess player, scouting report, debrief
-- [x] World Championship match hub: predictions, live board, chat pinned to moves, share cards
+- [x] World Championship match hub: live during the match, an archive since
 - [x] Your own repertoire with spaced-repetition review (FSRS) – positions, not lines
 - [x] "Where your book meets theirs": compare your repertoire with an opponent's games before the game
 - [x] Save a costly opening move from the debrief to your book, with one click
 - [ ] Clocks and premoves
 - [ ] Stockfish analysis next to Maia in the debrief
-- [x] Installable app (PWA) with shortcuts to Match and Spar
+- [x] Installable app (PWA) with shortcuts to Spar, Library and Match
 - [ ] Offline sparring with the cached Maia model
 
 ## Support

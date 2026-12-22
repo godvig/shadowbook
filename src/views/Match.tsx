@@ -1,27 +1,27 @@
-import { Fragment, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Board } from '../components/Board';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { sansToUcis } from '../lib/chess';
 import { MAIA_ELO_MAX } from '../lib/maia';
+import { pgnSans } from '../lib/pgn';
 import { openAtTop } from '../lib/scroll';
 import { demoOpponent, scout, type Opponent } from '../lib/opponent';
 import { availablePresets, bookExit, loadPreset, type PresetId } from '../lib/presets';
 import { reloadOnce } from '../lib/reloadOnce';
 import { SourceError } from '../lib/sources';
 import * as api from '../live/api';
-import { getToken, login } from '../live/lichessAuth';
+import { login } from '../live/lichessAuth';
+import { archiveHere, loadArchive } from '../live/archive';
 import type { Account } from '../live/useAccount';
-import { calledTheMatch, canStillChange, championOf, clocksAt, countdown, pointsFor, fmtScore, isOpen, keepUnchanged, loadState, matchScore, moveLabel, nextGame, percentages, positionAt, sanMoves, stepKey, winnerOf } from '../live/match';
-import { NAMES, type Finalist, type LiveGame, type Me, type Message, type Pick, type SyncSettings } from '../live/types';
+import { clocksAt, fmtScore, moveLabel, positionAt, sanMoves, stepKey, winnerOf } from '../live/match';
+import { NAMES, type Finalist, type LiveGame, type Me, type Message } from '../live/types';
 import type { Color } from '../lib/types';
 import type { GameSettings } from './Game';
-import { canvasBlob, drawCard, loadCardFonts, shareText, shareUrl, xIntent, type CardData } from '../live/share';
-import { buildIcs, downloadIcs } from '../live/calendar';
 import { RESULT } from '../live/result';
-import { MATCH_PAGES, matchLang } from '../live/routes';
-import { matchStats } from '../live/stats';
-import { GLYPHS, GLYPH_MEANING, mentions, reactionsByMessage, segments, type Glyph, type Reaction } from '../live/chat';
-import { CallCell, PlayerName, PREF, useStoredFlag } from '../live/bits';
+import { MATCH_PAGES } from '../live/routes';
+import { matchStats, type Count } from '../live/stats';
+import { GLYPH_MEANING, mentions, reactionsByMessage, segments, type Reaction } from '../live/chat';
+import { PlayerName, PREF, useStoredFlag } from '../live/bits';
 import { EvalBar } from '../live/EvalBar';
 import { useAnalysis } from '../live/useAnalysis';
 import { openingLine, repertoireLine, reviewHash, reviewIdFrom } from '../live/review';
@@ -32,25 +32,13 @@ import '../live/live.css';
 // The review page loads only when a game is opened.
 const GameReview = lazy(reloadOnce(() => import('./GameReview')));
 
-const PICKS: { pick: Pick; label: string }[] = [
-  { pick: 'gukesh', label: 'Gukesh wins' },
-  { pick: 'draw', label: 'Draw' },
-  { pick: 'sindarov', label: 'Sindarov wins' },
-];
+/** The match was planned for this many games. The last one was not needed. */
+const PLANNED = 14;
+const NO_GAMES: LiveGame[] = [];
 const PAWN =
   'M-50,0 L-50,-12 Q-50,-18 -44,-18 L44,-18 Q50,-18 50,-12 L50,0 Z M-34,-18 C-30,-50 -22,-74 -14,-96 L14,-96 C22,-74 30,-50 34,-18 Z M-30,-100 Q-30,-108 -22,-108 L22,-108 Q30,-108 30,-100 Q30,-94 22,-94 L-22,-94 Q-30,-94 -30,-100 Z M-12,-108 L12,-108 L10,-116 L-10,-116 Z M-24,-132 a24,24 0 1,0 48,0 a24,24 0 1,0 -48,0 Z';
 
-/** The time, which only moves on while `ticking`: every step draws the whole hub again. */
-function useNow(ticking: boolean) {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    if (!ticking) return;
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [ticking]);
-  return now;
-}
-
+/** The 2026 World Championship match, as an archive: everything but the chat and the leaderboard is in files of the site's own. */
 export function Match({
   onScouted,
   onSpar,
@@ -66,111 +54,83 @@ export function Match({
   /** The Lichess account, held by the app; its menu is in the top bar. */
   account: Account;
 }) {
-  const { me, refresh: refreshMe, problem } = account;
-  const [games, setGames] = useState<LiveGame[]>([]);
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [reactions, setReactions] = useState<Reaction[]>([]);
-  const [matchTally, setMatchTally] = useState<Partial<Record<Finalist, number>>>({});
-  const [matchWinner, setMatchWinner] = useState<Finalist | null>(null);
-  const [tally, setTally] = useState<Record<number, Partial<Record<Pick, number>>>>({});
-  const [leaders, setLeaders] = useState<{ username: string; points: number; correct: number }[]>([]);
-  const [offline, setOffline] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-  // Bumped by "Try again" to fetch the games and messages once more.
+  const { me, problem } = account;
+  const [archive, setArchive] = useState(archiveHere);
+  const games = archive?.games ?? NO_GAMES;
+  const [failed, setFailed] = useState(false);
+  // Bumped by "Try again".
   const [attempt, setAttempt] = useState(0);
   const [notice, setNotice] = useState('');
-  /** Shown in the chat itself: the hub's own notice is far above it. */
-  const [chatNotice, setChatNotice] = useState('');
+  /** Said beside the login when moderating ends because yours has expired: the panel goes away with it. */
+  const [expired, setExpired] = useState('');
   const [presets, setPresets] = useState<PresetId[]>([]);
+  /** The position on the board, for a move picked there or in the chat. Until then it is where the match ended. */
+  const [shown, setShown] = useState<{ id: number; ply: number | null } | null>(null);
+  const board = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     availablePresets().then(setPresets);
   }, []);
-  const [sparRow, setSparRow] = useState<number | null>(null);
-
-  /** Some of the numbers did not come. They are read again until all of them are here. */
-  const [missing, setMissing] = useState(false);
-  const refreshStats = useCallback(() => {
-    Promise.all([api.loadTally().then(setTally), api.loadMatchTally().then(setMatchTally), api.loadMatchWinner().then(setMatchWinner), api.loadLeaderboard().then(setLeaders)]).then(
-      () => setMissing(false),
-      () => setMissing(true),
-    );
-  }, []);
-  // Nothing is pushed to the page: what you change yourself is read again.
-  const readChat = useCallback(() => Promise.all([api.loadMessages().then(setMessages), api.loadReactions().then(setReactions)]), []);
-  const refreshChat = useCallback(() => {
-    readChat().catch(() =>
-      setChatNotice('Your change was saved, but the chat could not be read again because the match server did not answer. Reload the page to see it.'),
-    );
-  }, [readChat]);
-  const refreshGames = useCallback(() => {
-    api.loadGames().then((read) => setGames((shown) => keepUnchanged(shown, read))).catch(() => {});
-    refreshStats();
-  }, [refreshStats]);
-  // A deleted account takes its predictions and messages with it.
-  useEffect(() => {
-    if (!account.deletions) return;
-    refreshStats();
-    refreshChat();
-  }, [account.deletions, refreshStats, refreshChat]);
-
   useEffect(() => {
     let current = true;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    setOffline(false);
-    setLoaded(false);
-    const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error('timeout')), 12_000);
-    });
-    Promise.race([Promise.all([api.loadGames(), api.loadMessages()]), timeout])
-      .then(([g, m]) => {
-        if (!current) return;
-        setGames(g);
-        setMessages(m);
-        if (!g.length) setOffline(true);
-      })
-      .catch(() => current && setOffline(true))
-      .finally(() => {
-        clearTimeout(timer);
-        if (current) setLoaded(true);
-      });
-    api.loadReactions().then((r) => current && setReactions(r)).catch(() => {});
-    if (attempt) refreshStats();
+    setFailed(false);
+    loadArchive().then(
+      (a) => current && setArchive(a),
+      () => current && setFailed(true),
+    );
     return () => {
       current = false;
-      clearTimeout(timer);
     };
-  }, [attempt, refreshStats]);
-  const status = loadState(loaded, offline);
+  }, [attempt]);
+
+  // The chat and the leaderboard come from the match server, once the games are here. Without an answer they are left out.
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [reactions, setReactions] = useState<Reaction[]>([]);
+  const [leaders, setLeaders] = useState<api.Leader[]>([]);
+  const [chatNotice, setChatNotice] = useState('');
+  const readServer = useCallback(
+    () => Promise.all([api.loadLeaderboard().then(setLeaders), api.loadMessages().then(setMessages), api.loadReactions().then(setReactions)]),
+    [],
+  );
+  /** After a change of yours, which nothing pushes to the page. */
+  const readAgain = useCallback(() => {
+    readServer().catch(() =>
+      setChatNotice('Your change was saved, but the chat could not be read again because the match server did not answer. Reload the page to see it.'),
+    );
+  }, [readServer]);
+  useEffect(() => {
+    if (archive) readServer().catch(() => {});
+  }, [archive, readServer]);
+  // A deleted account takes its points and messages with it.
+  useEffect(() => {
+    if (account.deletions) readAgain();
+  }, [account.deletions, readAgain]);
+  /** Changes the chat and says there what went wrong. It is read again then too: without an answer the change may have been saved. */
+  const changeChat = async (fn: () => Promise<unknown>) => {
+    setChatNotice('');
+    try {
+      await fn();
+      readAgain();
+    } catch (e) {
+      setChatNotice(problem(e));
+      readServer().catch(() => {});
+    }
+  };
+
   const failedNote = (
     <div className="lv-notice lv-failed" role="alert">
-      <p>The match data could not be fetched. Check your connection and try again.</p>
+      <p>The games could not be loaded. Check your connection and try again.</p>
       <button
         className="btn"
         onClick={() => {
           setAttempt((n) => n + 1);
-          if (account.notice?.retry) refreshMe();
+          document.getElementById('main')?.focus({ preventScroll: true }); // The button goes away.
         }}
       >
         Try again
       </button>
     </div>
   );
-
-  const score = matchScore(games);
-  const shownScore = status === 'ready' ? score : RESULT?.score;
-  const champion = RESULT?.winner ?? championOf(score, matchWinner);
-  const running = canStillChange(games, champion);
-  useEffect(refreshStats, [refreshStats]);
-  useEffect(() => {
-    if (!running && !missing) return;
-    const poll = setInterval(refreshStats, 20_000);
-    return () => clearInterval(poll);
-  }, [running, missing, refreshStats]);
-  const now = useNow(running);
-  const next = nextGame(games, now);
-  const played = games.filter((g) => g.status === 'finished').length;
-  const live = games.find((g) => g.status === 'live') ?? null;
 
   // Start a sparring game from a match game: the moves up to where it left the bot's pre-match book
   // (at most SPAR_START_CAP plies), against the bot of whoever had the other colour.
@@ -271,16 +231,16 @@ export function Match({
         )}
         {g ? (
           <ErrorBoundary loading={<p className="lv-muted">Opening the game…</p>} exit={toHub}>
-            <GameReview game={g} tally={tally[g.id] ?? {}} presets={presets} actions={reviewActions} />
+            <GameReview key={g.id} game={g} tally={archive?.votes[g.id] ?? {}} presets={presets} actions={reviewActions} />
           </ErrorBoundary>
         ) : (
           <div className="lv-card">
             <h1 className="sr-only">Game {reviewId}</h1>
-            {status === 'failed' ? (
+            {failed ? (
               failedNote
             ) : (
               <p className="lv-muted" role="status">
-                {status === 'loading' ? 'Loading the game…' : `There is no game ${reviewId} yet.`}
+                {!archive ? 'Loading the game…' : reviewId === PLANNED ? `Game ${PLANNED} was not played. The match was already decided.` : `There is no game ${reviewId}.`}
               </p>
             )}
             {toHub}
@@ -290,37 +250,19 @@ export function Match({
     );
   }
 
-  /** Does something in your name and says what went wrong. True when it worked. */
-  const guard = async (fn: () => Promise<unknown>, say = setNotice) => {
-    try {
-      say('');
-      if (!getToken()) {
-        await login();
-        return false;
-      }
-      await fn();
-      return true;
-    } catch (e) {
-      say(problem(e));
-      return false;
-    }
+  const reviewLink = (id: number) => ({ href: reviewHash(id), onClick: openReview(id) });
+  const onBoard = games.find((g) => g.id === shown?.id) ?? games.at(-1);
+  const showMove = (id: number, ply: number) => {
+    setShown({ id, ply });
+    board.current?.scrollIntoView({ block: 'nearest' });
+    board.current?.focus({ preventScroll: true });
   };
-  /** For what changes the chat, which is read again afterwards. Also when it failed: without an answer it may have been saved. */
-  const guardChat = (fn: () => Promise<unknown>) =>
-    guard(
-      () =>
-        fn().then(refreshChat, (e) => {
-          readChat().catch(() => {});
-          throw e;
-        }),
-      setChatNotice,
-    );
 
   return (
     <div className="live">
       {/* The match pages have their heading in the text further down. The app's other addresses do not. */}
       {!document.getElementById('seo-h') && <h1 className="sr-only">{MATCH_PAGES.en.title}</h1>}
-      <section className="lv-banner" aria-label="Match">
+      <section className="lv-banner" aria-label="Result">
         <svg className="lv-stage" viewBox="0 0 1440 640" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
           <defs>
             <path id="lv-pawn" d={PAWN} />
@@ -358,56 +300,30 @@ export function Match({
             <use href="#lv-pawn" fill="url(#lv-body)" stroke="#F2B544" strokeOpacity="0.35" strokeWidth="0.6" />
           </g>
         </svg>
-        {champion && (
-          <div className={`lv-champion ${champion === 'gukesh' ? 'gold' : 'blue'}`} role="status">
-            <p className="lv-champion-eyebrow">New world champion</p>
-            <p className="lv-champion-name">{NAMES[champion]}</p>
-          </div>
-        )}
+        <div className="lv-champion">
+          <p className="lv-champion-eyebrow">World Championship 2026</p>
+          <p className="lv-champion-name">
+            {NAMES[RESULT.winner]} won {fmtScore(RESULT.score.sindarov)}–{fmtScore(RESULT.score.gukesh)}
+          </p>
+        </div>
         <div className="lv-side lv-left">
-          <p className="lv-eyebrow">Geneva · {next ? `${next.label} next` : played ? `${played} of 14 played` : '14 games'}</p>
+          <p className="lv-eyebrow">Champion 2024</p>
           <h2 className="lv-name gold">Gukesh</h2>
           <PlayerMark tone="gold" initials="GD" country="IND" label="Gukesh Dommaraju, India" bands={['#ff9933', '#ffffff', '#138808']} />
-          <span className="lv-score">{shownScore ? fmtScore(shownScore.gukesh) : '–'}</span>
+          <span className="lv-score">{fmtScore(RESULT.score.gukesh)}</span>
         </div>
         <div className="lv-side lv-right">
-          <p className="lv-eyebrow">World Championship 2026</p>
+          <p className="lv-eyebrow">Champion 2026</p>
           <h2 className="lv-name blue">Sindarov</h2>
           <PlayerMark tone="blue" initials="JS" country="UZB" label="Javokhir Sindarov, Uzbekistan" bands={['#0099b5', '#ffffff', '#1eb53a']} />
-          <span className="lv-score">{shownScore ? fmtScore(shownScore.sindarov) : '–'}</span>
+          <span className="lv-score">{fmtScore(RESULT.score.sindarov)}</span>
         </div>
         <div className="lv-cta">
-          <a className="btn primary" href="#predict">
-            {next ? `Predict ${next.label.toLowerCase()}` : 'Predictions'}
-          </a>
-          <a className="btn" href="#spar">
+          <a className="btn primary" href="#spar">
             Play against anyone
           </a>
         </div>
       </section>
-
-      <ol className="lv-strip" aria-label="Game results">
-        {games.map((g) => {
-          const w = winnerOf(g);
-          const cls = g.status === 'finished' ? (w === 'draw' ? 'd' : w === 'gukesh' ? 'g' : 's') : g.status === 'live' ? 'live' : g.id === next?.id ? 'next' : '';
-          const label = g.status === 'finished' ? (w === 'draw' ? '½' : w === 'gukesh' ? 'G' : 'S') : String(g.id);
-          const aria = `${g.label}: ${g.status === 'finished' ? (w === 'draw' ? 'draw' : `${NAMES[w as 'gukesh']} won`) : g.status}`;
-          return (
-            <li key={g.id} className={cls}>
-              {g.status === 'scheduled' ? (
-                <span aria-label={aria}>{label}</span>
-              ) : (
-                <a href={reviewHash(g.id)} onClick={openReview(g.id)} aria-label={`${aria}. Review the game`}>
-                  {label}
-                </a>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-
-      {status === 'failed' && failedNote}
-      {status === 'ready' && played === 0 && <BeforeTheMatch />}
 
       {notice && (
         <p className="lv-notice" role="alert">
@@ -415,223 +331,523 @@ export function Match({
         </p>
       )}
 
-      {!me && (
-        <p className="lv-account">
-          Guests can follow everything. Log in with Lichess at the top right to predict and chat.{' '}
-          <button className="lv-link" onClick={onPrivacy}>
-            What we store
-          </button>
+      {failed && failedNote}
+      {!archive && !failed && (
+        <p className="lv-muted match-loading" role="status">
+          Loading the games…
         </p>
       )}
+      {onBoard && (
+        <>
+          <Results games={games} reviewLink={reviewLink} />
+          <Games games={games} presets={presets} reviewLink={reviewLink} onSpar={sparOpening} />
+          <div className="lv-pair">
+            <MatchBoard area={board} games={games} game={onBoard} asked={shown?.ply ?? null} onShow={(id, ply) => setShown({ id, ply })} reviewLink={reviewLink} />
+            <div className="lv-beside">
+              <Openings games={games} />
+              {leaders.length > 0 && <Leaderboard leaders={leaders} />}
+              {messages.length > 0 && (
+                <Chat
+                  games={games}
+                  messages={messages}
+                  reactions={reactions}
+                  me={me}
+                  notice={chatNotice}
+                  onShow={showMove}
+                  onReport={(id) =>
+                    changeChat(async () => {
+                      await api.report(id);
+                      setChatNotice('Thanks. The report was sent to the moderators.');
+                    })
+                  }
+                  onHide={(id) => changeChat(() => api.adminHide(id))}
+                  onBan={(id) => changeChat(() => api.adminBan(id))}
+                />
+              )}
+            </div>
+          </div>
+        </>
+      )}
+      {me?.admin && (
+        <ModerationPanel
+          problem={(e) => {
+            const text = problem(e);
+            if ((e as api.ServerError).status === 401) setExpired(text);
+            return text;
+          }}
+          onChange={readAgain}
+        />
+      )}
 
-      <CalledIt games={games} me={me} tally={tally} />
+      <SparCard onScouted={onScouted} presets={presets} />
+      <Took me={me} problem={problem} said={expired} onPrivacy={onPrivacy} />
+    </div>
+  );
+}
 
-      <div className="lv-pair">
-        <PredictCard loaded={loaded && !offline} game={next} tally={next ? tally[next.id] : undefined} me={me} now={now} onPick={(p) => guard(async () => { await api.predict(next!.id, p); await refreshMe(); refreshStats(); })} />
-        <SparCard onScouted={onScouted} games={games} presets={presets} />
+type ReviewLink = (id: number) => { href: string; onClick: (e: React.MouseEvent) => void };
+
+/** The course of the match in one row: who won each game. */
+function Results({ games, reviewLink }: { games: LiveGame[]; reviewLink: ReviewLink }) {
+  return (
+    <ol className="lv-strip" aria-label="Game results">
+      {games.map((g) => {
+        const w = winnerOf(g);
+        return (
+          <li key={g.id} className={w === 'draw' ? 'd' : w === 'gukesh' ? 'g' : 's'}>
+            <a {...reviewLink(g.id)} aria-label={`${g.label}: ${w === 'draw' ? 'draw' : `${NAMES[w as Finalist]} won`}. Review the game`}>
+              {w === 'draw' ? '½' : w === 'gukesh' ? 'G' : 'S'}
+            </a>
+          </li>
+        );
+      })}
+      <li>
+        <span role="img" aria-label={`Game ${PLANNED}: not played`}>
+          –
+        </span>
+      </li>
+    </ol>
+  );
+}
+
+function Games({ games, presets, reviewLink, onSpar }: { games: LiveGame[]; presets: PresetId[]; reviewLink: ReviewLink; onSpar: (g: LiveGame, you: Color) => void }) {
+  /** The game whose opening is about to be sparred: its button has turned into the choice of colour. */
+  const [choosing, setChoosing] = useState<number | null>(null);
+  const bots = presets.length === 2;
+  return (
+    <section className="lv-card" aria-labelledby="lv-games-h">
+      <div className="lv-head">
+        <h2 id="lv-games-h">The games</h2>
+        <span>Geneva, 24 November – 10 December 2026</span>
       </div>
-
-      <MatchWinnerCard
-        games={games}
-        tally={matchTally}
-        winner={champion}
-        inDatabase={matchWinner}
-        me={me}
-        now={now}
-        onPick={(p) =>
-          guard(async () => {
-            await api.predictMatch(p);
-            await refreshMe();
-            refreshStats();
-          })
-        }
-      />
-
-      <LiveRoom
-        games={games}
-        live={live}
-        messages={messages}
-        reactions={reactions}
-        notice={chatNotice}
-        onReport={(id) => guardChat(async () => { await api.report(id); setChatNotice('Thanks. The report was sent to the moderators.'); })}
-        onReact={(id, glyph) => guardChat(() => api.react(id, glyph))}
-        reviewLink={(id) => ({ href: reviewHash(id), onClick: openReview(id) })}
-        onLogin={() => guard(login, setChatNotice)}
-        me={me} onPost={(gid, ply, body) => guardChat(() => api.post(gid, ply, body))} onHide={(id) => guardChat(() => api.adminHide(id))} onBan={(id) => guardChat(() => api.adminBan(id))} />
-
-      <StatsSection games={games} tally={tally} me={me} />
-
-      <section className="lv-card lv-games" aria-labelledby="lv-games-h">
-        <div className="lv-head">
-          <h2 id="lv-games-h">Game summaries</h2>
-          <RemindButton games={games.filter((g) => g.status === 'scheduled')} label="Add all games to my calendar" file="shadowbook-world-championship.ics" />
-        </div>
-        <div className="lv-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>White</th>
-                <th>Result</th>
-                <th className="op">Opening</th>
-                <th>Community call</th>
-                <th className="spar">Spar</th>
-              </tr>
-            </thead>
-            <tbody>
-              {games.map((g) => {
-                const w = winnerOf(g);
-                const opening = g.opening ?? '–';
-                const canSpar = g.status !== 'scheduled' && !!g.pgn && !!g.white && !!g.black && presets.includes(g.white) && presets.includes(g.black);
-                const spar = !canSpar ? (
-                  '–'
-                ) : sparRow === g.id ? (
-                  <span className="lv-chips">
-                    <button className="lv-chip-btn" onClick={() => sparOpening(g, 'w')} title={`You play White against ${NAMES[g.black!]}’s bot`}>
-                      as White
-                    </button>
-                    <button className="lv-chip-btn" onClick={() => sparOpening(g, 'b')} title={`You play Black against ${NAMES[g.white!]}’s bot`}>
-                      as Black
-                    </button>
-                  </span>
+      <ol className="lv-games">
+        {games.map((g) => {
+          const w = winnerOf(g);
+          return (
+            <li key={g.id}>
+              <span className="n mono">{g.id}</span>
+              <span>
+                <PlayerName who={g.white!} /> – <PlayerName who={g.black!} />
+              </span>
+              <span>
+                {w === 'draw' ? (
+                  'Draw'
                 ) : (
-                  <button className="lv-chip-btn" onClick={() => setSparRow(g.id)}>
-                    Spar this opening
-                  </button>
-                );
-                const underRow = !!g.opening || canSpar;
-                return (
-                  <Fragment key={g.id}>
-                    <tr className={underRow ? 'has-op' : undefined}>
-                      <td className="mono">
-                        {g.status === 'scheduled' ? (
-                          g.id
-                        ) : (
-                          <a className="lv-review-link" href={reviewHash(g.id)} onClick={openReview(g.id)} aria-label={`Review ${g.label}`}>
-                            {g.id}
-                          </a>
-                        )}
-                      </td>
-                      <td>{g.white ? <PlayerName who={g.white} /> : '–'}</td>
-                      <td>
-                        {g.status === 'finished' ? (
-                          w === 'draw' ? (
-                            <strong className="lv-pname">Draw</strong>
-                          ) : w ? (
-                            <>
-                              <PlayerName who={w} /> won
-                            </>
-                          ) : (
-                            g.result
-                          )
-                        ) : g.status === 'live' ? (
-                          'Live now'
-                        ) : g.starts_at ? (
-                          new Date(g.starts_at).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
-                        ) : (
-                          'Scheduled'
-                        )}
-                      </td>
-                      <td className="op">{opening}</td>
-                      <td>
-                        <CallCell votes={tally[g.id] ?? {}} />
-                      </td>
-                      <td className="spar">
-                        {spar}
-                      </td>
-                    </tr>
-                    {/* Narrow screens: the opening on its own line under the row, with the Spar button on the right. */}
-                    {underRow && (
-                      <tr className="lv-op-row">
-                        <td />
-                        <td colSpan={5}>
-                          <div className="lv-op-line">
-                            <span aria-hidden="true">{g.opening}</span>
-                            {spar}
-                          </div>
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
+                  <>
+                    <PlayerName who={w!} /> won
+                  </>
+                )}
+              </span>
+              <span className="op">{g.opening}</span>
+              <span className="acts">
+                <a className="lv-act" {...reviewLink(g.id)} aria-label={`Review ${g.label.toLowerCase()}`}>
+                  Review
+                </a>
+                {bots &&
+                  (choosing === g.id ? (
+                    <span role="group" aria-label="Spar this opening">
+                      <button className="lv-act" autoFocus onClick={() => onSpar(g, 'w')} title={`You play White against ${NAMES[g.black!]}’s bot`}>
+                        Play White
+                      </button>
+                      <button className="lv-act" onClick={() => onSpar(g, 'b')} title={`You play Black against ${NAMES[g.white!]}’s bot`}>
+                        Play Black
+                      </button>
+                    </span>
+                  ) : (
+                    <button className="lv-act" onClick={() => setChoosing(g.id)} aria-label={`Spar this opening, ${g.label.toLowerCase()}`}>
+                      Spar this opening
+                    </button>
+                  ))}
+              </span>
+            </li>
+          );
+        })}
+        <li>
+          <span className="n mono">{PLANNED}</span>
+          <span>Not played</span>
+        </li>
+      </ol>
+    </section>
+  );
+}
+
+function MatchBoard({
+  area,
+  games,
+  game,
+  asked,
+  onShow,
+  reviewLink,
+}: {
+  area: React.RefObject<HTMLDivElement | null>;
+  games: LiveGame[];
+  game: LiveGame;
+  /** The move to show, or null for the last one. */
+  asked: number | null;
+  onShow: (id: number, ply: number | null) => void;
+  reviewLink: ReviewLink;
+}) {
+  const sans = useMemo(() => sanMoves(game.pgn), [game.pgn]);
+  const ply = Math.min(asked ?? sans.length, sans.length);
+  const pos = useMemo(() => positionAt(sans, ply), [sans, ply]);
+  const clocks = clocksAt(game.pgn, ply);
+  // The evaluations are prepared files, one per game. Stockfish only starts after "Analyse in this browser".
+  const [engineOn, setEngineOn] = useStoredFlag(PREF.engine, true);
+  const [arrowOn, setArrowOn] = useStoredFlag(PREF.arrow, true);
+  const analysis = useAnalysis(game.id, game.pgn, ply, { engineOn, autoLocal: false });
+  const score = analysis.state?.evals[ply];
+  const best = engineOn && arrowOn ? score?.best : undefined;
+  const go = (to: number) => onShow(game.id, to);
+  const player = (who: Finalist | null, clock: string | undefined, note: string) => (
+    <div className="lv-player">
+      <span className={who === 'gukesh' ? 'gold' : 'blue'}>{NAMES[who!]}</span>
+      <span className="mono">
+        {clock && <span className="lv-clock">{clock}</span>} {note}
+      </span>
+    </div>
+  );
+  return (
+    <section className="lv-boardcol" aria-labelledby="lv-board-h">
+      <div className="lv-head">
+        <h2 id="lv-board-h">Match board</h2>
+        <label>
+          <span className="sr-only">Game on the board</span>
+          <select value={game.id} onChange={(e) => onShow(Number(e.target.value), null)}>
+            {games.map((g) => {
+              const w = winnerOf(g);
+              return (
+                <option key={g.id} value={g.id}>
+                  {g.label}, {w === 'draw' ? 'draw' : `${NAMES[w!]} won`}
+                </option>
+              );
+            })}
+          </select>
+        </label>
+      </div>
+      {/* Keys only act while this area has focus: a click or tap on the board or its buttons gives it focus, so the
+          arrows never take over page scrolling. */}
+      <div
+        ref={area}
+        className="lv-boardarea"
+        tabIndex={-1}
+        role="group"
+        aria-label="Board. Left and right arrows step through the moves, Home and End jump to the start and end."
+        aria-keyshortcuts="ArrowLeft ArrowRight Home End"
+        onPointerDown={() => {
+          if (!area.current?.contains(document.activeElement)) area.current?.focus({ preventScroll: true });
+        }}
+        onKeyDown={(e) => {
+          if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+          const to = stepKey(e.key, ply, sans.length);
+          if (to === undefined) return;
+          e.preventDefault();
+          go(to);
+        }}
+      >
+        {player(game.black, clocks.b, ply === sans.length ? (game.result ?? '').replaceAll('1/2', '½').replace('-', '–') : '')}
+        <div className="lv-board-eval">
+          <EvalBar score={score} busy={!!analysis.state?.local} />
+          <div className="lv-board">
+            <Board fen={pos.fen} orientation="w" movable={null} lastMove={pos.lastMove} shapes={best ? [{ orig: best.slice(0, 2) as never, dest: best.slice(2, 4) as never, brush: 'green' }] : []} />
+          </div>
         </div>
-      </section>
-      <section className="lv-card" aria-labelledby="lv-lb-h">
-        <h2 id="lv-lb-h">Leaderboard</h2>
-        <p className="lv-muted">1 point per correct call, 2 when fewer than a third of voters saw it coming.</p>
-        {leaders.length ? (
-          <ol className="lv-leaders">
-            {leaders.map((l, i) => (
-              <li key={l.username}>
-                <span className="mono rank">{i + 1}</span>
-                <span className="who">{l.username}</span>
-                <span className="mono">{l.points}</span>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p className="lv-muted">The table fills up after game 1.</p>
-        )}
-      </section>
+        {player(game.white, clocks.w, moveLabel(sans, ply))}
+        <div className="lv-nav" role="group" aria-label="Move through the game">
+          <button onClick={() => go(0)} aria-label="First move">«</button>
+          <button onClick={() => go(Math.max(0, ply - 1))} aria-label="Previous move">‹</button>
+          <button onClick={() => go(Math.min(sans.length, ply + 1))} aria-label="Next move">›</button>
+          <button onClick={() => go(sans.length)} aria-label="Last move">»</button>
+          <a className="lv-review-link" {...reviewLink(game.id)}>
+            Review the game →
+          </a>
+        </div>
+        <div className="lv-switches">
+          <label>
+            <input type="checkbox" checked={engineOn} onChange={(e) => setEngineOn(e.target.checked)} /> Engine
+          </label>
+          <label>
+            <input type="checkbox" checked={arrowOn} onChange={(e) => setArrowOn(e.target.checked)} disabled={!engineOn} /> Best move arrow
+          </label>
+          {engineOn && (analysis.state?.needsLocal || !!analysis.state?.capped) && !analysis.state?.local && (
+            <button className="lv-chip-btn" onClick={analysis.startLocal}>
+              Analyse in this browser (2 MB)
+            </button>
+          )}
+          {analysis.state?.local && <span className="lv-muted-text">Analysing…</span>}
+        </div>
+      </div>
+    </section>
+  );
+}
 
+function Openings({ games }: { games: LiveGame[] }) {
+  const st = useMemo(() => matchStats(games), [games]);
+  const once = st.openings.filter((o) => o.count === 1).map((o) => o.name);
+  const counts = (rows: Count[]) => (
+    <ul className="lv-counts">
+      {rows.map((r) => (
+        <li key={r.name}>
+          <span>{r.name}</span>
+          <span className="mono">{r.count}</span>
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <section className="lv-card lv-stats" aria-labelledby="lv-stats-h">
+      <h2 id="lv-stats-h">Openings and length</h2>
+      <ul className="lv-tiles">
+        <li>
+          <strong>{st.average}</strong> moves on average
+        </li>
+        <li>
+          <strong>{st.shortest.moves}</strong> in the shortest, game {st.shortest.id}
+        </li>
+        <li>
+          <strong>{st.longest.moves}</strong> in the longest, game {st.longest.id}
+        </li>
+      </ul>
+      <div className="lv-two">
+        <div>
+          <h3>Openings</h3>
+          {counts(st.openings.filter((o) => o.count > 1))}
+        </div>
+        <div>
+          <h3>First moves</h3>
+          {counts(st.firstMoves)}
+        </div>
+      </div>
+      {once.length > 0 && <p className="lv-muted">Once each: {once.join(', ')}.</p>}
+    </section>
+  );
+}
 
-      {me?.admin && <ModerationPanel guard={guard} winner={matchWinner} onWinner={setMatchWinner} onChat={refreshChat} />}
-      {me?.admin && <SyncPanel guard={guard} onSynced={refreshGames} />}
-      {me?.admin && <AdminPanel games={games} onSave={(id, patch) => guard(async () => { await api.adminGame(id, patch); refreshGames(); })} />}
+function Leaderboard({ leaders }: { leaders: api.Leader[] }) {
+  return (
+    <section className="lv-card" aria-labelledby="lv-lb-h">
+      <h2 id="lv-lb-h">Leaderboard</h2>
+      <p className="lv-muted">1 point for a correct call, 2 if fewer than a third of voters made it, and 3 for picking the match winner.</p>
+      <ol className="lv-leaders">
+        {leaders.map((l, i) => (
+          <li key={l.username}>
+            <span className="mono rank">{i + 1}</span>
+            <span className="who">{l.username}</span>
+            <span className="mono">{l.points}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
 
-      <p className="lv-foot">
-        No money, only points. Be kind on the board. Not affiliated with FIDE.{' '}
-        <button className="lv-link" onClick={onPrivacy}>
-          Privacy
+/** What was written during the match. It can be read and reported, and an admin can hide it. */
+function Chat({
+  games,
+  messages,
+  reactions,
+  me,
+  notice,
+  onShow,
+  onReport,
+  onHide,
+  onBan,
+}: {
+  games: LiveGame[];
+  messages: Message[];
+  reactions: Reaction[];
+  me: Me | null;
+  notice: string;
+  /** Shows the position a message was written at. */
+  onShow: (id: number, ply: number) => void;
+  onReport: (messageId: number) => void;
+  onHide: (id: number) => void;
+  onBan: (lichessId: string) => void;
+}) {
+  const chips = useMemo(() => reactionsByMessage(reactions, me?.id), [reactions, me?.id]);
+  const sans = useMemo(() => new Map(games.map((g) => [g.id, pgnSans(g.pgn)])), [games]);
+  const [reporting, setReporting] = useState<number | null>(null);
+  return (
+    <section className="lv-card" aria-labelledby="lv-chat-h">
+      <h2 id="lv-chat-h">Match chat</h2>
+      <p className="lv-muted">Written during the match. Press a move to see it on the board.</p>
+      <ul className="lv-lines">
+        {messages.map((m) => {
+          const moves = sans.get(m.game_id ?? 0);
+          return (
+            <li key={m.id} className={`lv-line${m.lichess_id === me?.id ? ' own' : mentions(m.body, me?.username) ? ' mentioned' : ''}`}>
+              {moves && (
+                <button className="tag" onClick={() => onShow(m.game_id!, m.ply)}>
+                  Game {m.game_id}, {moveLabel(moves, m.ply)}
+                </button>
+              )}
+              <span className="time">{new Date(m.created_at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+              <span className="nick">{m.username}</span>
+              <span className="text">
+                {segments(m.body).map((seg, i) =>
+                  seg.mention ? (
+                    <strong key={i} className={seg.mention === me?.username.toLowerCase() ? 'at me' : 'at'}>
+                      {seg.text}
+                    </strong>
+                  ) : (
+                    <span key={i}>{seg.text}</span>
+                  ),
+                )}
+                {(chips.get(m.id) ?? []).map((c) => (
+                  <span key={c.glyph} role="img" className={`chip${c.mine ? ' mine' : ''}`} title={GLYPH_MEANING[c.glyph]} aria-label={`${GLYPH_MEANING[c.glyph]}: ${c.count}`}>
+                    {c.glyph} {c.count}
+                  </span>
+                ))}
+              </span>
+              {me && m.lichess_id !== me.id && !me.admin && (
+                <span className="mod">
+                  {reporting === m.id ? (
+                    <>
+                      <button
+                        onClick={() => {
+                          onReport(m.id);
+                          setReporting(null);
+                        }}
+                      >
+                        confirm report
+                      </button>
+                      <button onClick={() => setReporting(null)}>cancel</button>
+                    </>
+                  ) : (
+                    <button className="quiet" onClick={() => setReporting(m.id)} aria-label={`Report message from ${m.username}`}>
+                      report
+                    </button>
+                  )}
+                </span>
+              )}
+              {me?.admin && (
+                <span className="mod">
+                  <button onClick={() => onHide(m.id)}>hide</button>
+                  <button onClick={() => onBan(m.lichess_id)}>ban</button>
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {notice && (
+        <p className="lv-notice" role="alert">
+          {notice}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function ModerationPanel({ problem, onChange }: { problem: (e: unknown) => string; onChange: () => void }) {
+  const [winner, setWinner] = useState<Finalist | null>(null);
+  const [list, setList] = useState<api.ReportedMessage[] | null>(null);
+  const [notice, setNotice] = useState('');
+  useEffect(() => {
+    api.loadMatchWinner().then(setWinner, () => {});
+  }, []);
+  const attempt = async (fn: () => Promise<unknown>) => {
+    setNotice('');
+    try {
+      await fn();
+    } catch (e) {
+      setNotice(problem(e));
+    }
+  };
+  const load = async () => setList((await api.adminReports()).messages);
+  // Hiding, restoring and banning change what the chat shows too.
+  const moderate = (fn: () => Promise<unknown>) =>
+    attempt(async () => {
+      await fn();
+      onChange();
+      await load();
+    });
+  return (
+    <section className="lv-card lv-admin" aria-labelledby="lv-mod-h">
+      <h2 id="lv-mod-h">Moderation and result</h2>
+      <div className="lv-form">
+        <button className="btn small" onClick={() => attempt(load)}>
+          {list ? 'Refresh reports' : 'Show reported messages'}
         </button>
+        <label className="lv-input" style={{ flex: '0 1 280px' }}>
+          <span className="sr-only">Match winner</span>
+          <select
+            value={winner ?? ''}
+            onChange={(e) => {
+              const w = (e.target.value || null) as Finalist | null;
+              attempt(async () => {
+                await api.adminMatchWinner(w);
+                setWinner(w);
+                onChange();
+              });
+            }}
+          >
+            <option value="">Match winner: not decided</option>
+            <option value="gukesh">Match winner: Gukesh</option>
+            <option value="sindarov">Match winner: Sindarov</option>
+          </select>
+        </label>
+      </div>
+      {notice && (
+        <p className="lv-notice" role="alert">
+          {notice}
+        </p>
+      )}
+      {list && (list.length ? (
+        <ul className="lv-reports">
+          {list.map((m) => (
+            <li key={m.id}>
+              <span className="mono">{m.username}</span> <span>{m.body}</span>
+              <span className="lv-muted small">
+                {' '}
+                · {m.reports.length} {m.reports.length === 1 ? 'report' : 'reports'}
+                {m.hidden ? ' · hidden' : ''}
+              </span>
+              <span className="lv-report-actions">
+                {!m.hidden && <button className="lv-link" onClick={() => moderate(() => api.adminHide(m.id))}>Hide</button>}
+                <button className="lv-link" onClick={() => moderate(() => api.adminDismiss(m.id))}>{m.hidden ? 'Restore' : 'Dismiss'}</button>
+                <button className="lv-link" onClick={() => moderate(() => api.adminBan(m.lichess_id))}>Ban {m.username}</button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="lv-muted">No reports. Lovely crowd.</p>
+      ))}
+    </section>
+  );
+}
+
+/** The way back to what you left here. The login is only for that: the menu it opens is in the top bar. */
+function Took({ me, problem, said, onPrivacy }: { me: Me | null; problem: (e: unknown) => string; said: string; onPrivacy: () => void }) {
+  const [failure, setFailure] = useState('');
+  const notice = failure || said;
+  return (
+    <div className="lv-foot">
+      {!me && (
+        <p>
+          Took part?{' '}
+          <button className="lv-link" onClick={() => login().catch((e) => setFailure(problem(e)))}>
+            Log in with Lichess
+          </button>{' '}
+          to download or delete your data.
+        </p>
+      )}
+      {notice && (
+        <p className="lv-notice" role="alert">
+          {notice}
+        </p>
+      )}
+      <p>
+        <button className="lv-link" onClick={onPrivacy}>
+          What we store
+        </button>
+        . Not affiliated with FIDE.
       </p>
     </div>
   );
 }
 
-function PredictCard({ loaded, game, tally, me, now, onPick }: { loaded: boolean; game: LiveGame | null; tally?: Partial<Record<Pick, number>>; me: Me | null; now: number; onPick: (p: Pick) => void }) {
-  const pct = percentages(tally ?? {});
-  const total = (tally?.gukesh ?? 0) + (tally?.draw ?? 0) + (tally?.sindarov ?? 0);
-  const mine = game && me?.predictions?.find((p) => p.game_id === game.id)?.pick;
-  return (
-    <section id="predict" className="lv-card lv-hero gold" aria-labelledby="lv-pred-h">
-      <div className="lv-head">
-        <h2 id="lv-pred-h">{game ? `Predict ${game.label.toLowerCase()}` : loaded ? 'Predictions closed' : 'Predict the games'}</h2>
-        {game?.starts_at && isOpen(game, now) && (
-          <span className="mono">
-            locks in <strong className="gold">{countdown(new Date(game.starts_at).getTime() - now)}</strong>
-          </span>
-        )}
-      </div>
-      {game?.starts_at && isOpen(game, now) && <RemindButton games={[game]} label={`Remind me before ${game.label.toLowerCase()}`} file={`shadowbook-game-${game.id}.ics`} />}
-      {game ? (
-        <div className="lv-picks" role="group" aria-label="Your prediction">
-          {PICKS.map(({ pick, label }) => (
-            <button key={pick} className={`lv-pick ${pick}${mine === pick ? ' mine' : ''}`} aria-pressed={mine === pick} onClick={() => onPick(pick)}>
-              <span className="lv-bar" style={{ width: `${pct[pick]}%` }} aria-hidden="true" />
-              <span className="lbl">
-                {label}
-                {mine === pick && ' · your call'}
-              </span>
-              <span className="mono">{pct[pick]}%</span>
-            </button>
-          ))}
-        </div>
-      ) : (
-        <p className="lv-muted">{loaded ? 'The next game opens for predictions as soon as the current one ends.' : 'Call every game: Gukesh, draw or Sindarov. Voting opens when the match hub is online.'}</p>
-      )}
-      {game && mine && <ShareCall data={{ game: game.id, pick: mine, pct }} label="Share your call" />}
-      <p className="lv-muted">
-        {total.toLocaleString()} predictions · Locks when the game starts. {me ? 'You can change your call until then.' : 'Log in with Lichess to vote.'}
-      </p>
-    </section>
-  );
-}
-
-function SparCard({ onScouted, games, presets }: { onScouted: (o: Opponent) => void; games: LiveGame[]; presets: PresetId[] }) {
+function SparCard({ onScouted, presets }: { onScouted: (o: Opponent) => void; presets: PresetId[] }) {
   const [site, setSite] = useState<'chess.com' | 'lichess'>('chess.com');
   const [name, setName] = useState('');
   const [busy, setBusy] = useState('');
@@ -655,7 +871,7 @@ function SparCard({ onScouted, games, presets }: { onScouted: (o: Opponent) => v
     setError('');
     setBusy(`Loading ${NAMES[id]}…`);
     try {
-      onScouted(await loadPreset(id, games));
+      onScouted(await loadPreset(id));
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -706,732 +922,7 @@ function SparCard({ onScouted, games, presets }: { onScouted: (o: Opponent) => v
   );
 }
 
-function LiveRoom({
-  games,
-  live,
-  messages,
-  reactions,
-  notice,
-  onReact,
-  onReport,
-  onLogin,
-  me,
-  onPost,
-  onHide,
-  onBan,
-  reviewLink,
-}: {
-  reviewLink: (id: number) => { href: string; onClick: (e: React.MouseEvent) => void };
-  games: LiveGame[];
-  live: LiveGame | null;
-  messages: Message[];
-  reactions: Reaction[];
-  notice: string;
-  onReact: (messageId: number, glyph: Glyph) => void;
-  onReport: (messageId: number) => void;
-  onLogin: () => void;
-  me: Me | null;
-  /** True when the message was sent. */
-  onPost: (gameId: number | null, ply: number, body: string) => Promise<boolean>;
-  onHide: (id: number) => void;
-  onBan: (lichessId: string) => void;
-}) {
-  const started = games.filter((g) => g.status !== 'scheduled' || g.pgn);
-  const defaultChannel = live?.id ?? started.at(-1)?.id ?? null;
-  const [channel, setChannel] = useState<number | null | undefined>(undefined);
-  const active = channel === undefined ? defaultChannel : channel;
-  const game = games.find((g) => g.id === active) ?? null;
-  const sans = useMemo(() => sanMoves(game?.pgn ?? ''), [game?.pgn]);
-  const [pinned, setPinned] = useState<number | null>(null);
-  const boardArea = useRef<HTMLDivElement>(null);
-  const ply = pinned ?? sans.length;
-  // Evaluation beside the board: the broadcast's and the cloud's; Stockfish only after "Analyse in this browser".
-  const [engineOn, setEngineOn] = useStoredFlag(PREF.engine, true);
-  const [arrowLive, setArrowLive] = useStoredFlag(PREF.arrowLive, false);
-  const [arrowDone, setArrowDone] = useStoredFlag(PREF.arrowFinished, true);
-  const isLive = game?.status === 'live';
-  const [arrowOn, setArrowOn] = isLive ? [arrowLive, setArrowLive] : [arrowDone, setArrowDone];
-  const analysis = useAnalysis(game?.id ?? null, game?.pgn ?? '', ply, { engineOn, autoLocal: false });
-  const shownEval = analysis.state?.evals[ply];
-  const best = engineOn && arrowOn ? shownEval?.best : undefined;
-  const pos = useMemo(() => positionAt(sans, ply), [sans, ply]);
-  const clocks = clocksAt(game?.pgn ?? '', ply);
-  const [draft, setDraft] = useState('');
-  const list = useRef<HTMLDivElement>(null);
-  const shown = messages.filter((m) => m.game_id === active);
-  const chips = useMemo(() => reactionsByMessage(reactions, me?.id), [reactions, me?.id]);
-  const [picker, setPicker] = useState<number | null>(null);
-  const [reporting, setReporting] = useState<number | null>(null);
-
-  useEffect(() => {
-    const el = list.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [shown.length, active]);
-
-  const channels: { id: number | null; name: string; live?: boolean }[] = [{ id: null, name: '#match' }, ...started.map((g) => ({ id: g.id, name: `#game-${g.id}`, live: g.status === 'live' }))];
-  const white = game?.white ? NAMES[game.white] : 'White';
-  const black = game?.black ? NAMES[game.black] : 'Black';
-
-  async function send(e: React.FormEvent) {
-    e.preventDefault();
-    const text = draft.trim();
-    if (!text) return;
-    if (await onPost(active, game ? sans.length : 0, text)) setDraft('');
-  }
-
-  return (
-    <section className="lv-room" aria-labelledby="lv-room-h">
-      <div className="lv-boardcol">
-        {game ? (
-          // Keys only act while this area has focus: a click or tap on the board or its buttons gives it focus,
-          // so the arrows never take over page scrolling or the chat input.
-          <div
-            ref={boardArea}
-            className="lv-boardarea"
-            tabIndex={-1}
-            role="group"
-            aria-label="Board. Left and right arrows step through the moves, Home and End jump to the start and end."
-            aria-keyshortcuts="ArrowLeft ArrowRight Home End"
-            onPointerDown={() => {
-              if (!boardArea.current?.contains(document.activeElement)) boardArea.current?.focus({ preventScroll: true });
-            }}
-            onKeyDown={(e) => {
-              if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-              const to = stepKey(e.key, ply, sans.length);
-              if (to === undefined) return;
-              e.preventDefault();
-              // End is the same as the Last move / Follow live button.
-              setPinned(e.key === 'End' ? null : to);
-            }}
-          >
-            <div className="lv-player">
-              <span className={game.black === 'gukesh' ? 'gold' : 'blue'}>{black}</span>
-              <span className="mono">
-                {clocks.b && <span className="lv-clock">{clocks.b}</span>} {game.status === 'live' ? 'LIVE' : game.result ?? ''}
-              </span>
-            </div>
-            <div className="lv-board-eval">
-              <EvalBar score={shownEval} busy={!!analysis.state?.local} />
-              <div className="lv-board">
-                <Board fen={pos.fen} orientation="w" movable={null} lastMove={pos.lastMove} shapes={best ? [{ orig: best.slice(0, 2) as never, dest: best.slice(2, 4) as never, brush: 'green' }] : []} />
-              </div>
-            </div>
-            <div className="lv-player">
-              <span className={game.white === 'gukesh' ? 'gold' : 'blue'}>{white}</span>
-              <span className="mono">
-                {clocks.w && <span className="lv-clock">{clocks.w}</span>} {moveLabel(sans, ply)}
-              </span>
-            </div>
-            <div className="lv-nav" role="group" aria-label="Move through the game">
-              <button onClick={() => setPinned(0)} aria-label="First move">«</button>
-              <button onClick={() => setPinned(Math.max(0, ply - 1))} aria-label="Previous move">‹</button>
-              <button onClick={() => setPinned(Math.min(sans.length, ply + 1))} aria-label="Next move">›</button>
-              <button onClick={() => setPinned(null)} className={pinned === null ? 'on' : ''}>
-                {game.status === 'live' ? 'Follow live' : 'Last move'}
-              </button>
-            </div>
-            <div className="lv-switches">
-              <label>
-                <input type="checkbox" checked={engineOn} onChange={(e) => setEngineOn(e.target.checked)} /> Engine
-              </label>
-              <label>
-                <input type="checkbox" checked={arrowOn} onChange={(e) => setArrowOn(e.target.checked)} disabled={!engineOn} /> Best move arrow
-              </label>
-              {engineOn && (analysis.state?.needsLocal || !!analysis.state?.capped) && !analysis.state?.local && (
-                <button className="lv-chip-btn" onClick={analysis.startLocal}>
-                  Analyse in this browser (2 MB)
-                </button>
-              )}
-              {analysis.state?.local && <span className="lv-muted-text">Analysing…</span>}
-              <a className="lv-review-link grow-right" {...reviewLink(game.id)}>
-                Review the game →
-              </a>
-            </div>
-          </div>
-        ) : (
-          <div className="lv-empty">
-            <p className="mono">The board comes alive when game 1 starts.</p>
-            <p className="lv-muted">Every chat message is pinned to the move it was written at. Click a move tag to see the board at that moment.</p>
-          </div>
-        )}
-      </div>
-
-      <div className="lv-chat">
-        <div className="lv-chat-top">
-          <h2 id="lv-room-h">Match board</h2>
-          <div role="tablist" aria-label="Channels" className="lv-tabs">
-            {channels.map((c) => (
-              <button
-                key={c.name}
-                role="tab"
-                aria-selected={c.id === active}
-                className={c.id === active ? 'on' : ''}
-                onClick={() => {
-                  setChannel(c.id);
-                  setPinned(null);
-                }}
-              >
-                {c.name}
-                {c.live && <span className="dot" aria-label="live" />}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="lv-lines" ref={list} aria-live="polite">
-          {shown.length === 0 && <p className="lv-line sys">No messages yet. Say something smart about the opening.</p>}
-          {shown.map((m) => (
-            <div
-              key={m.id}
-              className={`lv-line${m.ply === ply && game && pinned !== null ? ' hot' : ''}${m.lichess_id === me?.id ? ' own' : ''}${m.lichess_id !== me?.id && mentions(m.body, me?.username) ? ' mentioned' : ''}`}
-            >
-              {game && (
-                <button className="tag" onClick={() => setPinned(m.ply)} title="Show the board at this move">
-                  {moveLabel(sans, m.ply)}
-                </button>
-              )}
-              <span className="time">{new Date(m.created_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</span>
-              <span className="nick">{m.username}</span>
-              <span className="text">
-                {segments(m.body).map((seg, i) =>
-                  seg.mention ? (
-                    <strong key={i} className={seg.mention === me?.username.toLowerCase() ? 'at me' : 'at'}>
-                      {seg.text}
-                    </strong>
-                  ) : (
-                    <span key={i}>{seg.text}</span>
-                  ),
-                )}
-                {(chips.get(m.id) ?? []).map((c) => (
-                  <button
-                    key={c.glyph}
-                    className={`chip${c.mine ? ' mine' : ''}`}
-                    aria-pressed={c.mine}
-                    aria-label={`${GLYPH_MEANING[c.glyph]}: ${c.count}`}
-                    title={GLYPH_MEANING[c.glyph]}
-                    onClick={() => onReact(m.id, c.glyph)}
-                  >
-                    {c.glyph} {c.count}
-                  </button>
-                ))}
-                <button className="chip add" aria-label="React" aria-expanded={picker === m.id} onClick={() => setPicker(picker === m.id ? null : m.id)}>
-                  +
-                </button>
-                {picker === m.id && (
-                  <span className="picker" role="group" aria-label="Pick a reaction">
-                    {GLYPHS.map((g) => (
-                      <button
-                        key={g}
-                        title={GLYPH_MEANING[g]}
-                        aria-label={GLYPH_MEANING[g]}
-                        onClick={() => {
-                          onReact(m.id, g);
-                          setPicker(null);
-                        }}
-                      >
-                        {g}
-                      </button>
-                    ))}
-                  </span>
-                )}
-              </span>
-              {me && m.lichess_id !== me.id && !me.admin && (
-                <span className="mod">
-                  {reporting === m.id ? (
-                    <>
-                      <button
-                        onClick={() => {
-                          onReport(m.id);
-                          setReporting(null);
-                        }}
-                      >
-                        confirm report
-                      </button>
-                      <button onClick={() => setReporting(null)}>cancel</button>
-                    </>
-                  ) : (
-                    <button className="quiet" onClick={() => setReporting(m.id)} aria-label={`Report message from ${m.username}`}>
-                      report
-                    </button>
-                  )}
-                </span>
-              )}
-              {me?.admin && (
-                <span className="mod">
-                  <button onClick={() => onHide(m.id)}>hide</button>
-                  <button onClick={() => onBan(m.lichess_id)}>ban</button>
-                </span>
-              )}
-            </div>
-          ))}
-        </div>
-        {notice && (
-          <p className="lv-notice" role="alert">
-            {notice}
-          </p>
-        )}
-        <form className="lv-send" onSubmit={send}>
-          {game && <span className="tag">@ {moveLabel(sans, sans.length)}</span>}
-          {/* A login can expire while you write: what you have written stays. */}
-          {me || draft ? (
-            <label className="lv-input grow">
-              <span className="sr-only">Message</span>
-              <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={500} placeholder={`Message ${channels.find((c) => c.id === active)?.name ?? ''}`} />
-            </label>
-          ) : (
-            <span className="lv-muted grow">Guests can read. Log in to post.</span>
-          )}
-          {me ? (
-            <button className="btn primary small">Send</button>
-          ) : (
-            <button type="button" className="btn primary small" onClick={onLogin}>
-              Log in with Lichess
-            </button>
-          )}
-        </form>
-      </div>
-    </section>
-  );
-}
-
-function AdminPanel({ games, onSave }: { games: LiveGame[]; onSave: (id: number, patch: Partial<LiveGame>) => void }) {
-  const [id, setId] = useState(1);
-  const g = games.find((x) => x.id === id);
-  const [form, setForm] = useState<Partial<LiveGame>>({});
-  useEffect(() => {
-    if (g) setForm({ white: g.white, black: g.black, starts_at: g.starts_at, status: g.status, result: g.result, opening: g.opening, pgn: g.pgn });
-  }, [g]);
-  if (!g) return null;
-  const set = (k: keyof LiveGame) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setForm({ ...form, [k]: e.target.value });
-  const local = form.starts_at ? new Date(form.starts_at).toISOString().slice(0, 16) : '';
-  return (
-    <section className="lv-card lv-admin" aria-labelledby="lv-admin-h">
-      <h2 id="lv-admin-h">Admin</h2>
-      <div className="lv-admin-grid">
-        <label>
-          Game
-          <select value={id} onChange={(e) => setId(Number(e.target.value))}>
-            {games.map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          White
-          <select value={form.white ?? ''} onChange={(e) => setForm({ ...form, white: (e.target.value || null) as LiveGame['white'], black: e.target.value === 'gukesh' ? 'sindarov' : e.target.value === 'sindarov' ? 'gukesh' : null })}>
-            <option value="">–</option>
-            <option value="gukesh">Gukesh</option>
-            <option value="sindarov">Sindarov</option>
-          </select>
-        </label>
-        <label>
-          Starts (UTC)
-          <input type="datetime-local" value={local} onChange={(e) => setForm({ ...form, starts_at: e.target.value ? new Date(e.target.value + 'Z').toISOString() : null })} />
-        </label>
-        <label>
-          Status
-          <select value={form.status} onChange={set('status')}>
-            <option value="scheduled">scheduled</option>
-            <option value="live">live</option>
-            <option value="finished">finished</option>
-          </select>
-        </label>
-        <label>
-          Result
-          <select value={form.result ?? ''} onChange={set('result')}>
-            <option value="">–</option>
-            <option value="1-0">1-0</option>
-            <option value="1/2-1/2">½-½</option>
-            <option value="0-1">0-1</option>
-          </select>
-        </label>
-        <label>
-          Opening
-          <input value={form.opening ?? ''} onChange={set('opening')} />
-        </label>
-      </div>
-      <label className="lv-pgn">
-        PGN (paste the moves so far; the board and move tags follow it)
-        <textarea rows={4} value={form.pgn ?? ''} onChange={set('pgn')} />
-      </label>
-      <button className="btn primary" onClick={() => onSave(id, form)}>
-        Save {g.label}
-      </button>
-    </section>
-  );
-}
-
-function SyncPanel({ guard, onSynced }: { guard: (fn: () => Promise<unknown>) => Promise<unknown>; onSynced: () => void }) {
-  const [sync, setSync] = useState<SyncSettings | null>(null);
-  const [link, setLink] = useState('');
-  const [result, setResult] = useState('');
-  const reload = useCallback(() => {
-    api
-      .loadSync()
-      .then((s) => {
-        setSync(s);
-        if (s?.broadcast_id) setLink((l) => l || s.broadcast_id || '');
-      })
-      .catch(() => {});
-  }, []);
-  useEffect(() => {
-    reload();
-    const t = setInterval(reload, 15_000);
-    return () => clearInterval(t);
-  }, [reload]);
-
-  return (
-    <section className="lv-card lv-admin" aria-labelledby="lv-sync-h">
-      <h2 id="lv-sync-h">Live sync from Lichess</h2>
-      <p className="lv-muted">
-        Paste the Lichess broadcast link for the match. Every 30 seconds the hub then copies start times, colours, moves, clocks and results from it.
-        You can still correct any game below; a game you mark finished is never reopened.
-      </p>
-      <div className="lv-form">
-        <label className="lv-input">
-          <span className="sr-only">Broadcast link</span>
-          <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://lichess.org/broadcast/<name>/<id>" />
-        </label>
-        <button className="btn primary small" onClick={() => guard(async () => { await api.adminSyncSettings({ broadcast: link }); reload(); })}>
-          Save link
-        </button>
-        <button
-          className="btn small"
-          aria-pressed={!!sync?.enabled}
-          onClick={() => guard(async () => { await api.adminSyncSettings({ enabled: !sync?.enabled }); reload(); })}
-        >
-          {sync?.enabled ? 'Sync is on – turn off' : 'Turn sync on'}
-        </button>
-        <button className="btn small" onClick={() => guard(async () => { setResult((await api.adminSyncNow()).summary); reload(); onSynced(); })}>
-          Sync now
-        </button>
-      </div>
-      <p className="mono lv-muted">
-        {sync ? (
-          <>
-            Broadcast: {sync.broadcast_id ?? 'none'} · {sync.enabled ? 'on' : 'off'} · last run {sync.last_run ? new Date(sync.last_run).toLocaleTimeString() : 'never'}
-            {sync.last_summary && ` · ${sync.last_summary}`}
-          </>
-        ) : (
-          'Sync table not found: run the broadcast_sync migration.'
-        )}
-      </p>
-      {(sync?.last_error || result) && <p className="lv-notice">{sync?.last_error ? `Last error: ${sync.last_error}` : result}</p>}
-    </section>
-  );
-}
-
-/** "You called game N": shown for the latest finished game the user got right. */
-function CalledIt({ games, me, tally }: { games: LiveGame[]; me: Me | null; tally: Record<number, Partial<Record<Pick, number>>> }) {
-  const hit = [...games]
-    .reverse()
-    .find((g) => g.status === 'finished' && me?.predictions?.some((p) => p.game_id === g.id && p.pick === winnerOf(g)));
-  if (!hit) return null;
-  const pick = winnerOf(hit) as Pick;
-  const pct = percentages(tally[hit.id] ?? {});
-  const data: CardData = { game: hit.id, pick, pct, called: true, points: pointsFor(pick, pick, pct[pick] / 100) };
-  return (
-    <section className="lv-card lv-called" aria-labelledby="lv-called-h">
-      <h2 id="lv-called-h">You called game {hit.id}</h2>
-      <p className="lv-muted">
-        {pick === 'draw' ? 'A draw' : `${NAMES[pick]} won`}, just like you said. {pct[pick] < 34 ? `Only ${pct[pick]}% saw it coming.` : `${pct[pick]}% agreed with you.`}
-      </p>
-      <ShareCall data={data} label="Share it" />
-    </section>
-  );
-}
-
-function ShareCall({ data, label }: { data: CardData; label: string }) {
-  const [open, setOpen] = useState(false);
-  const [img, setImg] = useState<{ url: string; file: File } | null>(null);
-  const [copied, setCopied] = useState(false);
-  const text = shareText(data);
-  const url = shareUrl(location.origin, matchLang(location.pathname) ?? 'en');
-  const key = `${data.game}-${data.pick}-${data.called ? 1 : 0}-${data.pct.gukesh}-${data.pct.draw}-${data.pct.sindarov}`;
-
-  useEffect(() => {
-    if (!open) return;
-    let alive = true;
-    let objectUrl = '';
-    (async () => {
-      await loadCardFonts();
-      const canvas = document.createElement('canvas');
-      drawCard(canvas, data);
-      const blob = await canvasBlob(canvas);
-      if (!blob || !alive) return;
-      objectUrl = URL.createObjectURL(blob);
-      setImg({ url: objectUrl, file: new File([blob], `shadowbook-game-${data.game}.png`, { type: 'image/png' }) });
-    })();
-    return () => {
-      alive = false;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, key]);
-
-  const canShareFile = !!img && typeof navigator.canShare === 'function' && navigator.canShare({ files: [img.file] });
-  const canShare = typeof navigator.share === 'function';
-
-  async function nativeShare() {
-    try {
-      if (canShareFile && img) await navigator.share({ files: [img.file], text: `${text} ${url}` });
-      else await navigator.share({ text, url });
-    } catch {
-      /* the user closed the share sheet */
-    }
-  }
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(`${text} ${url}`);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      /* clipboard blocked */
-    }
-  }
-
-  if (!open)
-    return (
-      <button className="btn small lv-share-open" onClick={() => setOpen(true)}>
-        {label}
-      </button>
-    );
-
-  return (
-    <div className="lv-share">
-      {img ? <img src={img.url} alt={text} width={1080} height={1080} /> : <div className="lv-share-ph" aria-hidden="true" />}
-      <div className="lv-share-actions">
-        {canShare && (
-          <button className="btn primary small" onClick={nativeShare}>
-            Share
-          </button>
-        )}
-        <a className="btn small" href={xIntent(text, url)} target="_blank" rel="noopener noreferrer">
-          Post on X
-        </a>
-        <button className="btn small" onClick={copy}>
-          {copied ? 'Copied' : 'Copy text'}
-        </button>
-        {img && (
-          <a className="btn small" href={img.url} download={img.file.name}>
-            Download image
-          </a>
-        )}
-        <button className="lv-link" onClick={() => setOpen(false)}>
-          Close
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function RemindButton({ games, label, file }: { games: LiveGame[]; label: string; file: string }) {
-  const ics = buildIcs(games, shareUrl(location.origin, matchLang(location.pathname) ?? 'en'));
-  if (!ics) return null;
-  return (
-    <button className="lv-link lv-remind" onClick={() => downloadIcs(ics, file)}>
-      {label}
-    </button>
-  );
-}
-
-function StatsSection({ games, tally, me }: { games: LiveGame[]; tally: Record<number, Partial<Record<Pick, number>>>; me: Me | null }) {
-  const st = useMemo(() => matchStats(games, tally, me?.predictions), [games, tally, me]);
-  if (!st.played)
-    return (
-      <section className="lv-card lv-stats" aria-labelledby="lv-stats-h">
-        <h2 id="lv-stats-h">Match stats</h2>
-        <p className="lv-muted">Results, openings and how often the crowd got it right appear here after game 1.</p>
-      </section>
-    );
-  const unclearNote = st.unclearCalls ? ` · ${st.unclearCalls} ${st.unclearCalls === 1 ? 'game' : 'games'} had no clear call` : '';
-  const tiles: { label: string; value: ReactNode; note: string }[] = [
-    {
-      label: 'Results',
-      value: (
-        <span className="lv-results">
-          <span className="gold">
-            <b>{st.results.gukesh}</b> Gukesh
-          </span>
-          <span>
-            <b>{st.results.draw}</b> {st.results.draw === 1 ? 'Draw' : 'Draws'}
-          </span>
-          <span className="blue">
-            <b>{st.results.sindarov}</b> Sindarov
-          </span>
-        </span>
-      ),
-      note: `after ${st.played} ${st.played === 1 ? 'game' : 'games'}`,
-    },
-    // Every finished game counts; a game without a clear crowd call (a tie, or a single call) is not "right".
-    // While no finished game has a clear crowd call, "0 of 6" would read as a miss, so show a dash instead.
-    st.unclearCalls === st.played
-      ? { label: 'Crowd was right', value: '–', note: `no clear crowd call yet · ${st.played} ${st.played === 1 ? 'game' : 'games'} played` }
-      : { label: 'Crowd was right', value: `${st.crowdRight} of ${st.played}`, note: `games where the most picked call came true${unclearNote}` },
-    { label: 'Average length', value: st.avgMoves ? `${st.avgMoves} moves` : '–', note: `over ${st.played} ${st.played === 1 ? 'game' : 'games'}` },
-    me && st.me
-      ? { label: 'Your record', value: `${st.me.correct} of ${st.me.calls}`, note: `${st.me.points} ${st.me.points === 1 ? 'point' : 'points'} so far` }
-      : { label: 'Your record', value: '–', note: 'log in and predict to track it' },
-  ];
-  return (
-    <section className="lv-card lv-stats" aria-labelledby="lv-stats-h">
-      <h2 id="lv-stats-h">Match stats</h2>
-      <div className="lv-tiles">
-        {tiles.map((t) => (
-          <div key={t.label} className="lv-tile">
-            <span className="lv-muted">{t.label}</span>
-            <strong>{t.value}</strong>
-            <span className="lv-muted small">{t.note}</span>
-          </div>
-        ))}
-      </div>
-
-      <h3>Crowd calls, game by game</h3>
-      <ol className="lv-crowd">
-        {st.games.map((g) => (
-          <li key={g.id}>
-            <span className="mono">G{g.id}</span>
-            <span className="lv-split" role="img" aria-label={`Gukesh ${g.pct.gukesh}%, draw ${g.pct.draw}%, Sindarov ${g.pct.sindarov}%`}>
-              <span className="g" style={{ width: `${g.pct.gukesh}%` }} />
-              <span className="d" style={{ width: `${g.pct.draw}%` }} />
-              <span className="s" style={{ width: `${g.pct.sindarov}%` }} />
-            </span>
-            <span className={`res ${g.winner}`}>{g.winner === 'draw' ? 'Draw' : `${NAMES[g.winner]} won`}</span>
-            <span className={`mono verdict${g.crowd && !g.crowdRight ? '' : ' ok'}`}>{g.crowd ? (g.crowdRight ? 'crowd right' : 'upset') : g.unclear === 'tie' ? 'split' : g.unclear === 'few' ? 'one call only' : 'no votes'}</span>
-          </li>
-        ))}
-      </ol>
-
-      <div className="lv-pair">
-        <div>
-          <h3>Openings</h3>
-          <ul className="lv-counts">
-            {st.openings.length ? st.openings.map((o) => <li key={o.name}><span>{o.name}</span><span className="mono">{o.count}</span></li>) : <li className="lv-muted">No names yet</li>}
-          </ul>
-        </div>
-        <div>
-          <h3>First moves</h3>
-          <ul className="lv-counts">
-            {st.firstMoves.length ? st.firstMoves.map((f) => <li key={f.move}><span className="mono">{f.move}</span><span className="mono">{f.count}</span></li>) : <li className="lv-muted">No moves yet</li>}
-          </ul>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function MatchWinnerCard({
-  games,
-  tally,
-  winner,
-  inDatabase,
-  me,
-  now,
-  onPick,
-}: {
-  games: LiveGame[];
-  tally: Partial<Record<Finalist, number>>;
-  winner: Finalist | null;
-  inDatabase: Finalist | null;
-  me: Me | null;
-  now: number;
-  onPick: (p: Finalist) => void;
-}) {
-  const g1 = games.find((g) => g.id === 1);
-  const open = !!g1 && isOpen(g1, now);
-  const total = (tally.gukesh ?? 0) + (tally.sindarov ?? 0);
-  const pct = (p: Finalist) => (total ? Math.round((100 * (tally[p] ?? 0)) / total) : 0);
-  const mine = me?.matchPick ?? null;
-  return (
-    <section className="lv-card lv-winner" aria-labelledby="lv-winner-h">
-      <div className="lv-head">
-        <h2 id="lv-winner-h">{winner ? `${NAMES[winner]} is world champion` : 'Who wins the match?'}</h2>
-        <span className="mono">
-          {winner ? calledTheMatch(mine, winner, inDatabase) : open ? 'locks at game 1 · +3 points if right' : 'locked'}
-        </span>
-      </div>
-      <div className="lv-winner-picks" role="group" aria-label="Match winner">
-        {(['gukesh', 'sindarov'] as Finalist[]).map((p) => (
-          <button
-            key={p}
-            className={`lv-winner-pick ${p}${mine === p ? ' mine' : ''}${winner === p ? ' won' : ''}`}
-            aria-pressed={mine === p}
-            disabled={!open}
-            onClick={() => onPick(p)}
-          >
-            <span className="name">{NAMES[p]}</span>
-            <span className="mono">{pct(p)}%</span>
-            {mine === p && <span className="tag">your pick</span>}
-          </button>
-        ))}
-      </div>
-      <p className="lv-muted">
-        {total.toLocaleString()} {total === 1 ? 'pick' : 'picks'}. {open ? (me ? 'You can change your pick until game 1 starts.' : 'Log in with Lichess to pick.') : ''}
-      </p>
-    </section>
-  );
-}
-
-function ModerationPanel({ guard, winner, onWinner, onChat }: { guard: (fn: () => Promise<unknown>) => Promise<unknown>; winner: Finalist | null; onWinner: (w: Finalist | null) => void; onChat: () => void }) {
-  const [list, setList] = useState<api.ReportedMessage[] | null>(null);
-  const load = () => guard(async () => setList((await api.adminReports()).messages));
-  // Hiding, restoring and banning change what the chat shows too.
-  const moderate = (fn: () => Promise<unknown>) => guard(async () => { await fn(); onChat(); await load(); });
-  return (
-    <section className="lv-card lv-admin" aria-labelledby="lv-mod-h">
-      <h2 id="lv-mod-h">Moderation and result</h2>
-      <div className="lv-form">
-        <button className="btn small" onClick={load}>
-          {list ? 'Refresh reports' : 'Show reported messages'}
-        </button>
-        <label className="lv-input" style={{ flex: '0 1 280px' }}>
-          <span className="sr-only">Match winner</span>
-          <select
-            value={winner ?? ''}
-            onChange={(e) => {
-              const w = (e.target.value || null) as Finalist | null;
-              guard(async () => {
-                await api.adminMatchWinner(w);
-                onWinner(w);
-              });
-            }}
-          >
-            <option value="">Match winner: not decided</option>
-            <option value="gukesh">Match winner: Gukesh</option>
-            <option value="sindarov">Match winner: Sindarov</option>
-          </select>
-        </label>
-      </div>
-      {list && (list.length ? (
-        <ul className="lv-reports">
-          {list.map((m) => (
-            <li key={m.id}>
-              <span className="mono">{m.username}</span> <span>{m.body}</span>
-              <span className="lv-muted small">
-                {' '}
-                · {m.reports.length} {m.reports.length === 1 ? 'report' : 'reports'}
-                {m.hidden ? ' · hidden' : ''}
-              </span>
-              <span className="lv-report-actions">
-                {!m.hidden && <button className="lv-link" onClick={() => moderate(() => api.adminHide(m.id))}>Hide</button>}
-                <button className="lv-link" onClick={() => moderate(() => api.adminDismiss(m.id))}>{m.hidden ? 'Restore' : 'Dismiss'}</button>
-                <button className="lv-link" onClick={() => moderate(() => api.adminBan(m.lichess_id))}>Ban {m.username}</button>
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="lv-muted">No reports. Lovely crowd.</p>
-      ))}
-    </section>
-  );
-}
-
 /** A drawn stand-in for a portrait: initials, the flag's colours and the country code. No photos, so no photo rights. */
-/** Top right of the page header: "Log in with Lichess", or the username with a small menu. */
-
 function PlayerMark({ tone, initials, country, label, bands }: { tone: 'gold' | 'blue'; initials: string; country: string; label: string; bands: string[] }) {
   return (
     <div className={`lv-mark ${tone}`} role="img" aria-label={label}>
@@ -1443,69 +934,5 @@ function PlayerMark({ tone, initials, country, label, bands }: { tone: 'gold' | 
       </span>
       <span className="lv-mark-country">{country}</span>
     </div>
-  );
-}
-
-
-/** Their earlier games at standard chess. Checked against 365chess.com on 2026-11-19; shown until game 1 is finished. */
-const MEETINGS: { year: number; event: string; kind: 'Classical' | 'Rapid' | 'Blitz'; white: 'gukesh' | 'sindarov'; result: '1-0' | '0-1' | '½-½' }[] = [
-  { year: 2018, event: 'Moscow Open', kind: 'Classical', white: 'gukesh', result: '0-1' },
-  { year: 2022, event: 'Sharjah Masters', kind: 'Classical', white: 'sindarov', result: '1-0' },
-  { year: 2026, event: 'Tata Steel Masters', kind: 'Classical', white: 'sindarov', result: '½-½' },
-  { year: 2026, event: 'GCT Super Rapid Poland', kind: 'Rapid', white: 'sindarov', result: '0-1' },
-  { year: 2026, event: 'GCT Super Blitz Poland', kind: 'Blitz', white: 'sindarov', result: '1-0' },
-  { year: 2026, event: 'GCT Super Blitz Poland', kind: 'Blitz', white: 'gukesh', result: '0-1' },
-];
-
-function BeforeTheMatch() {
-  const won = (who: 'gukesh' | 'sindarov', classical: boolean) =>
-    MEETINGS.filter((m) => (m.kind === 'Classical') === classical && m.result !== '½-½' && (m.result === '1-0') === (m.white === who)).length;
-  return (
-    <section className="lv-card" aria-labelledby="lv-before-h">
-      <div className="lv-head">
-        <h2 id="lv-before-h">Before the first move</h2>
-        <span className="lv-muted">Both players are 20. No world championship match has been younger.</span>
-      </div>
-      <div className="lv-tiles">
-        <div className="lv-tile">
-          <strong className="blue">
-            {won('gukesh', true)}–{won('sindarov', true)}
-          </strong>
-          <span>Classical wins, Gukesh–Sindarov</span>
-          <span className="lv-muted small">Three games, one drawn. The champion has never beaten the challenger at classical chess.</span>
-        </div>
-        <div className="lv-tile">
-          <strong>
-            {won('gukesh', false)}–{won('sindarov', false)}
-          </strong>
-          <span>Rapid and blitz wins</span>
-          <span className="lv-muted small">All three in Poland this year, their first games as champion and challenger.</span>
-        </div>
-        <div className="lv-tile">
-          <strong>14</strong>
-          <span>Classical games in Geneva</span>
-          <span className="lv-muted small">First to 7½ points. Game 1 is on 24 November.</span>
-        </div>
-      </div>
-      <table className="lv-meet">
-        <caption className="lv-muted small">Every earlier game at standard chess</caption>
-        <tbody>
-          {MEETINGS.map((m, i) => (
-            <tr key={i}>
-              <td>{m.year}</td>
-              <td>{m.event}</td>
-              <td className="lv-muted">{m.kind}</td>
-              <td>
-                {NAMES[m.white]} – {NAMES[m.white === 'gukesh' ? 'sindarov' : 'gukesh']}
-              </td>
-              <td>{m.result}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="lv-muted small">
-        Want a feel for how they open? <a href="#spar">Play their openings</a> before they do.
-      </p>
-    </section>
   );
 }

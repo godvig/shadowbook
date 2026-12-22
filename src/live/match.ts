@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js';
 import { START_FEN } from '../lib/chess';
-import { NAMES, type Finalist, type LiveGame, type Pick } from './types';
+import { NAMES, type LiveGame, type Pick } from './types';
 
 /** Who won, by player rather than colour. Null while undecided. */
 export function winnerOf(g: { result: LiveGame['result']; white: LiveGame['white']; black: LiveGame['black'] }): Pick | null {
@@ -10,56 +10,7 @@ export function winnerOf(g: { result: LiveGame['result']; white: LiveGame['white
   return null;
 }
 
-/** The new world champion: the result the admin set, or whoever has clinched the 14 games (7½ points). */
-export function championOf(score: Record<Finalist, number>, declared: Finalist | null): Finalist | null {
-  if (declared) return declared;
-  if (score.gukesh > 7) return 'gukesh';
-  if (score.sindarov > 7) return 'sindarov';
-  return null;
-}
-
-/** What the match winner card says about your pick. The leaderboard counts the points when the database has the winner. */
-export function calledTheMatch(mine: Finalist | null, champion: Finalist, inDatabase: Finalist | null): string {
-  if (!mine) return '';
-  if (mine !== champion) return 'not this time';
-  return inDatabase === mine ? 'you called it · +3 points' : 'you called it';
-}
-
-/** Match score; a draw is half a point each. */
-export function matchScore(games: LiveGame[]): Record<Finalist, number> {
-  const s = { gukesh: 0, sindarov: 0 };
-  for (const g of games) {
-    if (g.status !== 'finished') continue;
-    const w = winnerOf(g);
-    if (w === 'draw') {
-      s.gukesh += 0.5;
-      s.sindarov += 0.5;
-    } else if (w) s[w] += 1;
-  }
-  return s;
-}
-
 export const fmtScore = (n: number) => (n % 1 ? `${Math.floor(n) || ''}½` : String(n));
-
-/** Predictions stay open until the game is marked live or its start time passes. */
-export function isOpen(g: LiveGame, now = Date.now()): boolean {
-  return g.status === 'scheduled' && (!g.starts_at || new Date(g.starts_at).getTime() > now);
-}
-
-/** The game people should be predicting next. */
-export const nextGame = (games: LiveGame[], now = Date.now()) => games.find((g) => isOpen(g, now)) ?? null;
-
-/** Whether anything in the hub can still change by itself: a game is being played or waits to be, and the match is open. */
-export const canStillChange = (games: LiveGame[], champion: Finalist | null) => !champion && games.some((g) => g.status !== 'finished');
-
-/** The games as read again. A game that has not changed keeps its object, so that what is half typed in its Admin form stays. */
-export const keepUnchanged = (before: LiveGame[], after: LiveGame[]) => after.map((g) => before.find((b) => JSON.stringify(b) === JSON.stringify(g)) ?? g);
-
-/** Same scoring as the leaderboard view: 1 point, or 2 when under a third of voters agreed. */
-export function pointsFor(pick: Pick, winner: Pick | null, share: number): number {
-  if (!winner || pick !== winner) return 0;
-  return share < 1 / 3 ? 2 : 1;
-}
 
 export function percentages(votes: Partial<Record<Pick, number>>): Record<Pick, number> {
   const total = (votes.gukesh ?? 0) + (votes.draw ?? 0) + (votes.sindarov ?? 0);
@@ -107,14 +58,6 @@ export function positionAt(sans: string[], ply: number): { fen: string; lastMove
     lastMove = m.from + m.to;
   }
   return { fen: chess.fen(), lastMove };
-}
-
-export function countdown(ms: number): string {
-  if (ms <= 0) return '00:00:00';
-  const s = Math.floor(ms / 1000);
-  const d = Math.floor(s / 86400);
-  const hms = [Math.floor((s % 86400) / 3600), Math.floor((s % 3600) / 60), s % 60].map((x) => String(x).padStart(2, '0')).join(':');
-  return d ? `${d}d ${hms}` : hms;
 }
 
 /** Each side's clock ([%clk h:mm:ss]) after `ply` half-moves, as broadcast PGNs carry them. */
@@ -172,11 +115,4 @@ export function callLabel(c: CommunityCall): string {
   const n = `${c.calls} ${c.calls === 1 ? 'call' : 'calls'}`;
   if (c.kind === 'few') return n;
   return `${c.lead === 'split' ? 'Split' : c.lead === 'draw' ? 'Draw' : NAMES[c.lead]} · ${n}`;
-}
-
-/** Where loading the match data stands: still waiting, failed (or timed out), or ready to show. */
-export type LoadState = 'loading' | 'failed' | 'ready';
-export function loadState(loaded: boolean, offline: boolean): LoadState {
-  if (!loaded) return 'loading';
-  return offline ? 'failed' : 'ready';
 }

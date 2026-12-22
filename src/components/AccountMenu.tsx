@@ -1,12 +1,10 @@
-// The Lichess account in the app's top bar, on every tab once logged in (account.ts decides what shows).
-import { useEffect, useRef, useState } from 'react';
-import { accountSlot } from '../live/account';
+// The Lichess account in the app's top bar, on every tab, for whoever is logged in. The login itself is in the match hub.
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { myData } from '../live/actions';
-import { login } from '../live/lichessAuth';
 import type { Account } from '../live/useAccount';
+import type { Me } from '../live/types';
 
-export function AccountMenu({ account, onMatch, onPrivacy }: { account: Account; onMatch: boolean; onPrivacy: () => void }) {
-  const { me } = account;
+export function AccountMenu({ me, account, onPrivacy }: { me: Me; account: Account; onPrivacy: () => void }) {
   const [open, setOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -32,15 +30,14 @@ export function AccountMenu({ account, onMatch, onPrivacy }: { account: Account;
   useEffect(() => {
     if (!open) setConfirmDelete(false);
   }, [open]);
+  // Logged out: the button that had the focus goes away, and the focus goes to the content.
+  useLayoutEffect(() => {
+    const button = toggle.current;
+    return () => {
+      if (document.activeElement === button) document.getElementById('main')?.focus({ preventScroll: true });
+    };
+  }, []);
 
-  const slot = accountSlot(onMatch, !!me);
-  if (slot === 'none') return null;
-  if (slot === 'login' || !me)
-    return (
-      <button className="btn primary small acct-login" onClick={() => login().catch((e) => account.say({ text: account.problem(e), error: true }))}>
-        Log in with Lichess
-      </button>
-    );
   // Closes the menu, then runs the action; a failure is shown above the page.
   const pick = (fn: () => Promise<unknown>) => async () => {
     setOpen(false);

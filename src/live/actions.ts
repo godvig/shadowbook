@@ -2,7 +2,7 @@
 // in the top bar uses it on every tab.
 import { API_URL, SUPABASE_KEY } from './config';
 import { getToken } from './lichessAuth';
-import type { Finalist, LiveGame, Me, Pick } from './types';
+import type { Finalist, Me } from './types';
 
 /** A call that failed, with the server's status code, or 0 when no answer came. */
 export class ServerError extends Error {
@@ -14,11 +14,8 @@ export class ServerError extends Error {
   }
 }
 
-/**
- * `lost` is what may not have happened, for when the server gives no words of its own: it can have done it all the same.
- * `next` is what to do then.
- */
-async function call<T>(action: string, payload: Record<string, unknown> = {}, lost = 'That may not have worked', next?: string): Promise<T> {
+/** `lost` is what may not have happened, for when the server gives no words of its own: it can have done it all the same. */
+async function call<T>(action: string, payload: Record<string, unknown> = {}, lost = 'That may not have worked'): Promise<T> {
   const token = getToken();
   if (!token) throw new ServerError(401, 'Log in with Lichess first.');
   const res = await fetch(API_URL, {
@@ -30,22 +27,12 @@ async function call<T>(action: string, payload: Record<string, unknown> = {}, lo
   if (res?.ok && body) return body as T;
   // An answer that broke off on its way counts as none.
   const status = res && !res.ok ? res.status : 0;
-  throw new ServerError(status, body?.error ?? `${lost}. The match server didn't answer. ${next ?? (status ? 'Try again in a while.' : 'Check your connection and try again.')}`);
+  throw new ServerError(status, body?.error ?? `${lost}. The match server didn't answer. ${status ? 'Try again in a while.' : 'Check your connection and try again.'}`);
 }
 
-/** A message sent again shows twice, and a reaction sent again is taken back. */
-const LOOK_FIRST = 'Look in the chat before you try again.';
-
-export const whoami = () => call<Me>('whoami');
-export const predict = (gameId: number, pick: Pick) => call('predict', { gameId, pick });
-export const post = (gameId: number | null, ply: number, body: string) => call('post', { gameId, ply, body }, 'Your message may not have been sent', LOOK_FIRST);
-export const adminGame = (gameId: number, patch: Partial<LiveGame>) => call('admin_game', { gameId, patch });
+export const whoami = () => call<Me>('whoami', {}, "Couldn't check your Lichess login");
 export const adminHide = (messageId: number) => call('admin_hide', { messageId });
 export const adminBan = (lichessId: string) => call('admin_ban', { lichessId });
-export const adminSyncSettings = (patch: { broadcast?: string; enabled?: boolean }) => call('admin_sync_settings', patch);
-export const adminSyncNow = () => call<{ summary: string }>('admin_sync_now');
-export const react = (messageId: number, glyph: string) => call<{ on: boolean }>('react', { messageId, glyph }, 'Your reaction may not have been saved', LOOK_FIRST);
-export const predictMatch = (pick: Finalist) => call('predict_match', { pick });
 export const report = (messageId: number) => call('report', { messageId }, 'Your report may not have been sent');
 export const myData = () => call<Record<string, unknown>>('my_data', {}, 'Your data was not downloaded');
 export const deleteMe = () => call('delete_me', {}, 'Your account may not have been deleted');

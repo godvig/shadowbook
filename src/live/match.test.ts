@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { callLabel, calledTheMatch, canStillChange, championOf, keepUnchanged, loadState, communityCall, countdown, stepKey, fmtScore, isOpen, matchScore, moveLabel, nextGame, percentages, pointsFor, positionAt, sanMoves, winnerOf } from './match';
+import { callLabel, communityCall, stepKey, fmtScore, moveLabel, percentages, positionAt, sanMoves, winnerOf } from './match';
 import { base64url, challengeFor } from './lichessAuth';
 import type { LiveGame } from './types';
 
@@ -15,27 +15,13 @@ describe('match logic', () => {
     expect(winnerOf(g({}))).toBeNull();
   });
 
-  it('scores the match with half points', () => {
-    const s = matchScore([g({ status: 'finished', result: '1/2-1/2' }), g({ status: 'finished', result: '0-1' }), g({ status: 'live', result: '1-0' })]);
-    expect(s).toEqual({ gukesh: 0.5, sindarov: 1.5 });
+  it('writes half points as fractions', () => {
     expect(fmtScore(1.5)).toBe('1½');
     expect(fmtScore(0.5)).toBe('½');
     expect(fmtScore(2)).toBe('2');
   });
 
-  it('locks predictions at start time or when live', () => {
-    const now = Date.parse('2026-11-24T12:00:00Z');
-    expect(isOpen(g({}), now)).toBe(true);
-    expect(isOpen(g({ starts_at: '2026-11-24T13:00:00Z' }), now)).toBe(true);
-    expect(isOpen(g({ starts_at: '2026-11-24T11:00:00Z' }), now)).toBe(false);
-    expect(isOpen(g({ status: 'live' }), now)).toBe(false);
-    expect(nextGame([g({ id: 1, status: 'finished' }), g({ id: 2 })], now)?.id).toBe(2);
-  });
-
-  it('rewards upsets', () => {
-    expect(pointsFor('draw', 'draw', 0.6)).toBe(1);
-    expect(pointsFor('sindarov', 'sindarov', 0.2)).toBe(2);
-    expect(pointsFor('gukesh', 'draw', 0.2)).toBe(0);
+  it('gives the share of each call in whole percent', () => {
     expect(percentages({ gukesh: 1, draw: 2, sindarov: 1 })).toEqual({ gukesh: 25, draw: 50, sindarov: 25 });
     expect(percentages({})).toEqual({ gukesh: 0, draw: 0, sindarov: 0 });
   });
@@ -48,12 +34,6 @@ describe('match logic', () => {
     expect(moveLabel(sans, 4)).toBe('2...e6');
     expect(positionAt(sans, 2).lastMove).toBe('g8f6');
     expect(sanMoves('not a pgn at all 1. Kxe9')).toEqual([]);
-  });
-
-  it('formats countdowns', () => {
-    expect(countdown(0)).toBe('00:00:00');
-    expect(countdown((2 * 3600 + 14 * 60 + 9) * 1000)).toBe('02:14:09');
-    expect(countdown(90_000_000)).toBe('1d 01:00:00');
   });
 });
 
@@ -127,67 +107,5 @@ describe('sanMoves with broadcast comments', () => {
 
   it('keeps reading ordinary games the same way', () => {
     expect(sanMoves(`${head}1. d4 { [%clk 2:00:00] } Nf6 2. c4 1/2-1/2`)).toEqual(['d4', 'Nf6', 'c4']);
-  });
-});
-
-describe('championOf', () => {
-  it('is nobody until someone has 7½ points', () => {
-    expect(championOf({ gukesh: 6.5, sindarov: 7 }, null)).toBeNull();
-    expect(championOf({ gukesh: 7, sindarov: 7 }, null)).toBeNull();
-  });
-  it('is whoever passes 7 points', () => {
-    expect(championOf({ gukesh: 5.5, sindarov: 7.5 }, null)).toBe('sindarov');
-    expect(championOf({ gukesh: 8, sindarov: 6 }, null)).toBe('gukesh');
-  });
-  it('follows the result the admin set, as after a tiebreak', () => {
-    expect(championOf({ gukesh: 7, sindarov: 7 }, 'gukesh')).toBe('gukesh');
-  });
-});
-
-describe('your pick for the match', () => {
-  it('names the points only once the database has the winner, which is when the leaderboard counts them', () => {
-    expect(calledTheMatch('sindarov', 'sindarov', 'sindarov')).toBe('you called it · +3 points');
-    expect(calledTheMatch('sindarov', 'sindarov', null)).toBe('you called it');
-  });
-
-  it('says so when it was wrong, and nothing without a pick', () => {
-    expect(calledTheMatch('gukesh', 'sindarov', 'sindarov')).toBe('not this time');
-    expect(calledTheMatch(null, 'sindarov', 'sindarov')).toBe('');
-  });
-});
-
-describe('what can still change by itself', () => {
-  const at = (...status: LiveGame['status'][]) => status.map((s, i) => ({ id: i + 1, status: s }) as LiveGame);
-
-  it('is a game being played, or one that waits to be', () => {
-    expect(canStillChange(at('finished', 'live'), null)).toBe(true);
-    expect(canStillChange(at('finished', 'scheduled'), null)).toBe(true);
-  });
-
-  it('is nothing between the last game and a result, and nothing before the games are here', () => {
-    expect(canStillChange(at('finished', 'finished'), null)).toBe(false);
-    expect(canStillChange([], null)).toBe(false);
-  });
-
-  it('is nothing once the match is decided, even with a game that was never played', () => {
-    expect(canStillChange(at('finished', 'scheduled'), 'sindarov')).toBe(false);
-  });
-});
-
-describe('load state', () => {
-  it('waits, then shows the data or says it failed', () => {
-    expect(loadState(false, false)).toBe('loading');
-    expect(loadState(false, true)).toBe('loading');
-    expect(loadState(true, false)).toBe('ready');
-    expect(loadState(true, true)).toBe('failed');
-  });
-});
-
-describe('the games read again', () => {
-  it('keeps the object of a game that has not changed, so that a half-filled form for it stays', () => {
-    const before = [g({ id: 1 }), g({ id: 2 })];
-    const after = keepUnchanged(before, [g({ id: 1 }), g({ id: 2, opening: 'Ruy Lopez' }), g({ id: 3 })]);
-    expect(after[0]).toBe(before[0]);
-    expect(after.slice(1)).toEqual([g({ id: 2, opening: 'Ruy Lopez' }), g({ id: 3 })]);
   });
 });

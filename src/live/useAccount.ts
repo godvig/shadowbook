@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { deleteMe, whoami, type ServerError } from './actions';
-import { expiredText, rememberedMe, shouldAskWhoami, uncheckedNotice, type AccountNotice } from './account';
+import { EXPIRED, loggedInNotice, rememberedMe, shouldAskWhoami, uncheckedNotice, type AccountNotice } from './account';
 import { completeLogin, forgetLogin, getToken, isOAuthReturn, logout, savedName, saveName } from './lichessAuth';
 import type { Me } from './types';
 
 export interface Account {
   /** Who is logged in: the name this browser remembers, and the rest once the match server has answered. */
   me: Me | null;
-  /** Asks the match server again, after a prediction or anything else that changes the profile. */
+  /** Asks the match server again, when it did not answer. */
   refresh: () => Promise<void>;
   logOut: () => Promise<void>;
   /** Deletes the account on the server, then logs out. */
   deleteAccount: () => Promise<void>;
-  /** Counts deletions, so the match hub can reload its leaderboard and tallies. */
+  /** Counts deletions, so the match hub can reload its leaderboard and chat. */
   deletions: number;
   /** What to say about a failed call. A login that the server no longer accepts is forgotten here; outside the hub that is also said at the top. */
   problem: (e: unknown) => string;
@@ -29,16 +29,17 @@ export function useAccount(onMatch: boolean): Account {
   const inHub = useRef(onMatch);
   /** The latest question about who is logged in, on its way or answered. Null when it has to be asked. */
   const question = useRef<Promise<void> | null>(null);
+  /** Back from the login on Lichess, until the match server has said who it is. */
+  const arriving = useRef(false);
 
   const problem = useCallback((e: unknown) => {
     const { status, message } = e as ServerError;
     if (status !== 401) return message;
     forgetLogin();
     setMe(null);
-    const text = expiredText(inHub.current);
     // The hub that asked may be gone, and the menu must not vanish without a word.
-    if (!inHub.current) say({ text, error: true });
-    return text;
+    if (!inHub.current) say({ text: EXPIRED, error: true });
+    return EXPIRED;
   }, []);
 
   const refresh = useCallback(async () => {
@@ -52,6 +53,8 @@ export function useAccount(onMatch: boolean): Account {
         if (outdated()) return;
         saveName(found.username);
         setMe(found);
+        if (arriving.current) say(loggedInNotice(found.username));
+        arriving.current = false;
       },
       (e: ServerError) => {
         if (outdated()) return;
@@ -70,6 +73,7 @@ export function useAccount(onMatch: boolean): Account {
       if (isOAuthReturn()) {
         try {
           await completeLogin();
+          arriving.current = true;
         } catch (e) {
           say({ text: (e as Error).message, error: true });
         }
