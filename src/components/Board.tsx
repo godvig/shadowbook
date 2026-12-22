@@ -154,5 +154,7 @@ export function Board({ fen, orientation, movable, lastMove, shapes, onMove, rev
     if (jump) api.current?.set({ animation: { enabled: !prefersReducedMotion() } });
   }, [fen, orientation, movable, lastMove, shapes, revision, drawn]);
 
-  return <div className="board" ref={el} />;
+  // Chessground remembers where the board is until the page is scrolled or resized. A line of text that wraps above the
+  // board moves it without either, and a tap would then count for the square below, so every press measures it again.
+  return <div className="board" ref={el} onPointerDownCapture={() => api.current?.state.dom.bounds.clear()} />;
 }

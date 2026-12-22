@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js';
 import { loadMaia } from './maia';
-import { playUci } from './chess';
+import { OPENING_PLIES, playUci } from './chess';
 import type { Color } from './types';
 
 export interface MoveReview {
@@ -10,8 +10,12 @@ export interface MoveReview {
   before: number;
   after: number;
   loss: number;
+  /** What a strong human would have played, once asked. It can be the same move. */
   better?: string;
 }
+
+/** A move costs you when it takes at least this much of your win chance. */
+const COSTLY = 0.08;
 
 /**
  * Scores each of your moves by how much it changed your win chance, using Maia's
@@ -35,6 +39,32 @@ export async function reviewGame(ucis: string[], you: Color, yourElo: number, bo
     const a = 1 - after[k].winProbability;
     return { ply: it.ply, san: it.san, before: b, after: a, loss: Math.max(0, b - a) };
   });
+}
+
+/**
+ * The moves the debrief lists, the most expensive first, each with what a strong human would have played: the three that
+ * cost you most, and the first one in the opening. In a long game bigger mistakes later on push that one out, and it is
+ * the one to know before the next game. `costly` has the plies of every costly move a strong human would not have played.
+ */
+export async function costlyMoves(reviews: MoveReview[], suggest: (ply: number) => Promise<string | undefined>): Promise<{ listed: MoveReview[]; costly: number[] }> {
+  const costly = reviews.filter((m) => m.loss >= COSTLY);
+  const byLoss = [...costly].sort((a, b) => b.loss - a.loss);
+  const better = new Map<number, string | undefined>();
+  const ask = async (m: MoveReview) => {
+    if (!better.has(m.ply)) better.set(m.ply, await suggest(m.ply));
+    return better.get(m.ply);
+  };
+  const listed = new Set(byLoss.slice(0, 3));
+  for (const m of costly.filter((x) => x.ply < OPENING_PLIES)) {
+    if ((await ask(m)) === m.san) continue;
+    listed.add(m);
+    break;
+  }
+  for (const m of listed) await ask(m);
+  return {
+    listed: byLoss.filter((m) => listed.has(m)).map((m) => ({ ...m, better: better.get(m.ply) })),
+    costly: costly.filter((m) => better.get(m.ply) !== m.san).map((m) => m.ply),
+  };
 }
 
 /** For the biggest mistakes, asks a strong Maia which move a 2200 would have chosen. */

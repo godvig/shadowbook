@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { State } from 'ts-fsrs';
 import { fenKey, sansToUcis } from '../../lib/chess';
-import { cardId, deckCounts, deckDrills, drillQueue, gradeCard, Rating, resetDeck, syncCards } from './cards';
+import { cardId, deckCounts, deckDrills, drillQueue, gradeCard, Rating, resetDeck, syncCards, todaySummary, withEdges } from './cards';
 import { addPath, makeMain, newDeck, ownMoveIndex, removeEdge, START_KEY } from './deck';
 import { enumerateLines, ownPositions } from './lines';
-import type { Card, Edge } from './types';
+import { DEFAULT_SETTINGS, type Card, type Edge, type LibraryData } from './types';
 
 const now = new Date('2026-11-16T12:00:00Z');
 const white = (name: string) => newDeck({ name, color: 'w', source: { kind: 'board' } }, now);
@@ -122,5 +122,40 @@ describe('card identity', () => {
     cards = cards.map((c) => (c.id === card.id ? card : c));
     const later = new Date(now.getTime() + 86400_000);
     expect(drillQueue(drills(), later, 0).map((x) => x.key)).toEqual([fenKey(card.fen)]);
+  });
+});
+
+describe('changing the Library', () => {
+  const empty: LibraryData = { decks: [], edges: [], cards: [] };
+  it('replaces one opening’s moves, brings the cards in line, and says what to write', () => {
+    const italian = white('Italian');
+    const london = white('London');
+    // An opening the Library does not have yet is added.
+    const a = withEdges(empty, italian, path([], italian, ['e4', 'e5', 'Nf3']), now);
+    const b = withEdges(a.next, london, path([], london, ['d4']), now);
+    expect(b.next.decks.map((d) => d.name)).toEqual(['Italian', 'London']);
+    expect(b.change).toMatchObject({ decks: [{ id: london.id }], edges: [{ deckId: london.id, edges: [{ san: 'd4' }] }], cards: [{ id: cardId('w', START_KEY, 'd2d4') }], deleteCards: [] });
+
+    const later = new Date('2026-11-20T12:00:00Z');
+    const c = withEdges(b.next, italian, path([], italian, ['c4']), later);
+    expect(c.next.decks.map((d) => [d.name, d.updatedAt])).toEqual([['Italian', later.toISOString()], ['London', now.toISOString()]]);
+    expect(c.next.edges.map((e) => e.san).sort()).toEqual(['c4', 'd4']);
+    expect(c.change.deleteCards.sort()).toEqual(ids(a.next.cards));
+    expect(ids(c.next.cards)).toEqual([cardId('w', START_KEY, 'c2c4'), cardId('w', START_KEY, 'd2d4')].sort());
+  });
+
+  it('sums up what waits today, once per move, from each opening’s first move to train', () => {
+    const italian = white('Italian');
+    const ruy = { ...white('Ruy Lopez'), startMove: 3 };
+    const lib = withEdges(withEdges(empty, italian, path([], italian, ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4']), now).next, ruy, path([], ruy, ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5']), now).next;
+    const stored = (cards: Card[]) => ({ ...lib, cards, settings: { ...DEFAULT_SETTINGS, newPerDay: 7 }, newToday: 2 });
+    expect(todaySummary(stored(lib.cards), '2026-11-16', 12)).toEqual({ v: 1, due: [], fresh: 4, newPerDay: 7, newDay: '2026-11-16', newToday: 2, secondsPerMove: 12 });
+    // 1.e4 is in both openings and counts once, when it is learned too.
+    const e4 = gradeCard(lib.cards.find((c) => c.id === cardId('w', START_KEY, 'e2e4'))!, Rating.Good, { deckId: italian.id, mode: 'lines', retention: 0.9 }, now).card;
+    const one = todaySummary(stored(lib.cards.map((c) => (c.id === e4.id ? e4 : c))), '2026-11-16', 12);
+    expect(one).toMatchObject({ due: [Math.floor(e4.fsrs.due.getTime() / 60000)], fresh: 3 });
+    // Below the Ruy Lopez's first move to train only the Italian counts them; without it they are gone.
+    const alone = withEdges(empty, ruy, path([], ruy, ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5']), now).next;
+    expect(todaySummary({ ...alone, settings: DEFAULT_SETTINGS, newToday: 0 }, '2026-11-16', 20).fresh).toBe(1);
   });
 });

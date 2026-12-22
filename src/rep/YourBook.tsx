@@ -1,16 +1,17 @@
 // The Debrief's line about your own book: where this game left it, and one step to act on that.
-import { useEffect, useState, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Chess } from 'chess.js';
 import { playUci } from '../lib/chess';
 import type { Color } from '../lib/types';
 import type { LibraryStart } from '../views/Library';
-import { loadLibrary } from './db';
-import { bookExit, lineThroughYourMove, openingOf, type BookExit } from './leftBook';
+import { bookExit, lineThroughYourMove, openingOf } from './leftBook';
 import { ownMoveIndex } from './model/deck';
+import type { LibraryData } from './model/types';
 
 const colorName = (c: Color) => (c === 'w' ? 'White' : 'Black');
 
-export function YourBook({ you, ucis, sans, fens, name, onLibrary }: {
+export function YourBook({ lib, you, ucis, sans, fens, name, onLibrary }: {
+  lib: LibraryData;
   you: Color;
   ucis: string[];
   sans: string[];
@@ -20,25 +21,14 @@ export function YourBook({ you, ucis, sans, fens, name, onLibrary }: {
   name: string;
   onLibrary(start: LibraryStart): void;
 }) {
-  const [exit, setExit] = useState<BookExit | null>(null);
-  useEffect(() => {
-    let alive = true;
-    loadLibrary(new Date().toISOString().slice(0, 10))
-      .then((lib) => alive && setExit(bookExit(ownMoveIndex(lib.decks, lib.edges), you, ucis)))
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, [you, ucis]);
-  if (!exit) return null;
-
+  const exit = useMemo(() => bookExit(ownMoveIndex(lib.decks, lib.edges), you, ucis), [lib, you, ucis]);
   const label = (ply: number, san = sans[ply]) => `${Math.floor(ply / 2) + 1}${ply % 2 === 0 ? '.' : '…'}${san}`;
   const moveNo = (ply: number) => Math.floor(ply / 2) + 1;
   const add = (line: string[]) => onLibrary({ add: { color: you, line, name } });
   const addButton = (line: string[]) =>
     line.length && (line.length % 2 === 1 ? 'w' : 'b') === you ? (
       <button className="btn small" onClick={() => add(line)}>
-        Add this move to my book
+        Add {label(line.length - 1)} to my book
       </button>
     ) : null;
 

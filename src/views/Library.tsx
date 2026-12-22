@@ -6,7 +6,7 @@ import { AddDialog, type AddPanel } from '../rep/AddDialog';
 import * as db from '../rep/db';
 import { DeckView } from '../rep/DeckView';
 import { backupJson, parseBackup } from '../rep/model/backup';
-import { cardId, deckCounts, deckDrills, drillQueue, gradeCard, isNew, resetDeck, syncCards, type Drill } from '../rep/model/cards';
+import { cardId, deckCounts, deckDrills, drillQueue, gradeCard, isNew, resetDeck, syncCards, todaySummary, withEdges, type Drill } from '../rep/model/cards';
 import { addPath, makeMain, newDeck, ownMoveIndex, removeEdge, signatureFen } from '../rep/model/deck';
 import { commitBuild, type GamesSite } from '../rep/model/fromGames';
 import type { Habit } from '../rep/model/insights';
@@ -27,7 +27,7 @@ import { Train } from '../rep/Train';
 import type { Opponent } from '../lib/opponent';
 import { loadBackupState, saveBackupState, saveTodaySummary, useIdentity } from '../lib/storage';
 import { shouldRemind, snoozed, type BackupState } from '../rep/model/backupReminder';
-import { DEFAULT_SECONDS_PER_MOVE, secondsPerMove, today as todayOf, type TodaySummary } from '../rep/model/today';
+import { DEFAULT_SECONDS_PER_MOVE, secondsPerMove, today as todayOf } from '../rep/model/today';
 import { isLibraryOAuthReturn } from '../live/lichessAuth';
 import '../rep/rep.css';
 
@@ -43,7 +43,8 @@ function positionAfter(line: string[]) {
 /** Lies in the history entry over a reload (App.tsx), so a new version of the site may read what the one before wrote. */
 export interface LibraryStart {
   prep?: Color;
-  fill?: { color: Color; line: string[] };
+  /** Show a position, in the opening `deckId` when that is known. */
+  fill?: { color: Color; line: string[]; deckId?: string };
   /** "Train this opening" from a match game: the moves (UCI), practised as one line, saved nowhere. */
   drill?: { color: Color; line: string[]; title: string };
   /** "Add to my repertoire" from a match game: the line goes into a deck the user picks, or a new one. */
@@ -111,15 +112,6 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
     db.apply(change).catch(() => setError('Could not save to this browser.'));
   };
 
-  /** Replaces one deck's moves, then brings the cards in line. */
-  const withEdges = (base: db.Stored, deck: Deck, edges: Edge[]): { next: db.Stored; change: db.Change } => {
-    const now = new Date();
-    const d = { ...deck, updatedAt: now.toISOString() };
-    const decks = base.decks.some((x) => x.id === d.id) ? base.decks.map((x) => (x.id === d.id ? d : x)) : [...base.decks, d];
-    const all = [...base.edges.filter((e) => e.deckId !== d.id), ...edges];
-    const synced = syncCards(decks, all, base.cards, now);
-    return { next: { ...base, decks, edges: all, cards: synced.cards }, change: { decks: [d], edges: [{ deckId: d.id, edges }], cards: synced.added, deleteCards: synced.removed } };
-  };
   const editDeck = (base: db.Stored, deck: Deck, edges: Edge[]) => {
     const r = withEdges(base, deck, edges);
     save(r.next, r.change);
@@ -201,6 +193,18 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
     db.loadLibrary(today())
       .then(setLib)
       .catch((err) => setError(err instanceof Error && err.message.includes('another tab') ? err.message : 'This browser does not allow local storage, so the library cannot be saved here.'));
+    // Another tab may have saved something meanwhile, such as a move from the debrief. A change here writes the whole
+    // opening, so coming back to this tab reads it again, unless something was changed here before the answer came.
+    const readAgain = () => {
+      const before = latest.current;
+      if (document.visibilityState === 'visible' && before) db.loadLibrary(today()).then((l) => latest.current === before && setLib(l), () => undefined);
+    };
+    document.addEventListener('visibilitychange', readAgain); // Another tab.
+    window.addEventListener('focus', readAgain); // Another window beside this one.
+    return () => {
+      document.removeEventListener('visibilitychange', readAgain);
+      window.removeEventListener('focus', readAgain);
+    };
   }, []);
 
   // Coming from the Report view: drill what the opponent reaches, or add a move where they leave your book.
@@ -226,8 +230,8 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
       }
     }
     if (start.fill) {
-      const { color, line } = start.fill;
-      const d = deckFor(lib.decks, lib.edges, color, line) ?? createDeck(lib, color);
+      const { color, line, deckId } = start.fill;
+      const d = lib.decks.find((x) => x.id === deckId) ?? deckFor(lib.decks, lib.edges, color, line) ?? createDeck(lib, color);
       go({ page: 'deck', id: d.id }, line);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -254,18 +258,7 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
   };
   // "Today", counted once per move across openings, as Train all asks it. A copy goes to localStorage after every
   // change, for the Home page.
-  const summary = useMemo((): TodaySummary | null => {
-    if (!lib) return null;
-    const learned = new Map<string, number>();
-    const fresh = new Set<string>();
-    for (const d of lib.decks)
-      for (const x of deckDrills(d, edgesBy.get(d.id) ?? [], cards)) {
-        if (x.move < d.startMove) continue;
-        if (isNew(x.card)) fresh.add(x.card.id);
-        else learned.set(x.card.id, Math.floor(x.card.fsrs.due.getTime() / 60000));
-      }
-    return { v: 1, due: [...learned.values()].sort((a, b) => a - b), fresh: fresh.size, newPerDay: lib.settings.newPerDay, newDay: today(), newToday: lib.newToday, secondsPerMove: pace };
-  }, [lib, edgesBy, cards, pace]);
+  const summary = useMemo(() => (lib ? todaySummary(lib, today(), pace) : null), [lib, pace]);
   useEffect(() => saveTodaySummary(summary), [summary]);
 
   // Computed once per prep session, so grading cards doesn't reshuffle it.

@@ -100,8 +100,8 @@ input[type='checkbox'], input[type='radio'], input[type='range'] { accent-color:
 input[type='checkbox'], input[type='radio'] { width: 18px; height: 18px; }
 /* One button family across the app: .btn (secondary), .btn.primary, .btn.ghost (quiet), .btn.small, plus .btn.danger. */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 18px; border-radius: var(--radius-control); border: 1px solid var(--line-2); background: var(--panel-2); color: var(--text); cursor: pointer; text-decoration: none; font-weight: 500; }
-.btn:hover:not(:disabled) { border-color: var(--line-hover); }
-.btn:disabled { opacity: .5; cursor: default; }
+.btn:hover:not(:disabled, [aria-disabled='true']) { border-color: var(--line-hover); }
+.btn:is(:disabled, [aria-disabled='true']) { opacity: .5; cursor: default; }
 .btn.primary { background: var(--gold); color: var(--gold-ink); border-color: var(--gold); font-weight: 600; }
 .btn.primary:hover:not(:disabled) { background: var(--gold-hover); }
 /* Quiet: no fill, for actions beside a stronger one. */
