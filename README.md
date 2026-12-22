@@ -39,7 +39,8 @@ Requires Node 20+. `npm run build` produces a static site in `dist/` that can be
 - **Human-like after the book** – when the player's games run out, [Maia3](https://github.com/CSSLab/maia3), a neural
   network trained to predict the moves of humans at a given rating, takes over at their strength.
 - **Debrief** – where their book ended, whether you surprised them with a move they had never faced, the moves that
-  cost you the most (with what a strong human would have played), PGN export and one-click Lichess analysis.
+  cost you the most (with what a strong human would have played), PGN export and one-click Lichess analysis. When a
+  move in the opening cost you, one click saves the better one to your Library, as a new move to learn.
 - **Rematch from the critical moment** – replay from the move where their preparation ended.
 - **Private by design** – sparring and the Library run in your browser. Games come straight from the public
   chess.com/Lichess APIs and are cached locally in IndexedDB. Neither contacts the match hub's server, even when you are
@@ -166,7 +167,7 @@ CI runs all of them on every push. The smoke test uses the installed Google Chro
 - [x] World Championship match hub: predictions, live board, chat pinned to moves, share cards
 - [x] Your own repertoire with spaced-repetition review (FSRS) – positions, not lines
 - [x] "Where your book meets theirs": compare your repertoire with an opponent's games before the game
-- [ ] Turn debrief findings into review cards automatically
+- [x] Save a costly opening move from the debrief to your book, with one click
 - [ ] Clocks and premoves
 - [ ] Stockfish analysis next to Maia in the debrief
 - [x] Installable app (PWA) with shortcuts to Match and Spar

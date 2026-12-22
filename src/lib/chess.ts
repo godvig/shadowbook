@@ -2,6 +2,9 @@ import { Chess, type Move } from 'chess.js';
 
 export const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
+/** What counts as the opening of one of your games: its first ten moves. */
+export const OPENING_PLIES = 20;
+
 /** Position identity without move counters, so transpositions share a key. */
 export function fenKey(fen: string): string {
   return fen.split(' ').slice(0, 4).join(' ');

@@ -3,7 +3,7 @@
 // Unlike meet.ts ("Your book vs theirs"), which explores everything an opponent is likely to play before a game,
 // this follows the single game that was played, after it.
 import { Chess } from 'chess.js';
-import { fenKey, playUci } from '../lib/chess';
+import { fenKey, OPENING_PLIES, playUci } from '../lib/chess';
 import type { Color } from '../lib/types';
 import type { OwnMoveIndex } from './model/deck';
 
@@ -49,7 +49,7 @@ export function lineThroughYourMove(ucis: string[], ply: number, color: Color): 
 }
 
 /** The opening of a game for saving it: at most `max` plies, ending on your move. */
-export function openingOf(ucis: string[], color: Color, max = 20): string[] {
+export function openingOf(ucis: string[], color: Color, max = OPENING_PLIES): string[] {
   let n = Math.min(max, ucis.length);
   // A line of n plies ends on White's move when n is odd.
   while (n > 0 && (n % 2 === 1 ? 'w' : 'b') !== color) n--;

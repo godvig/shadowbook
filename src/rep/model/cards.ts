@@ -2,7 +2,8 @@
 import { createEmptyCard, fsrs, Rating, State, type Grade } from 'ts-fsrs';
 import { childrenOf, positionFens, turnOf } from './deck';
 import { enumerateLines, ownPositions } from './lines';
-import type { Card, Color, Deck, Edge, Review } from './types';
+import type { TodaySummary } from './today';
+import type { Card, Color, Deck, Edge, LibraryData, Review, Settings } from './types';
 
 export const cardId = (color: Color, key: string, uci: string) => `${color}|${key}|${uci}`;
 
@@ -41,6 +42,18 @@ export function syncCards(decks: Deck[], edges: Edge[], cards: Card[], now = new
   const removed = cards.filter((c) => !needed.has(c.id)).map((c) => c.id);
   const gone = new Set(removed);
   return { cards: [...cards.filter((c) => !gone.has(c.id)), ...added], added, removed };
+}
+
+/** Replaces one deck's moves, or adds the deck, and brings the cards in line: the library after it, and what to write. */
+export function withEdges<T extends LibraryData>(base: T, deck: Deck, edges: Edge[], now = new Date()) {
+  const d = { ...deck, updatedAt: now.toISOString() };
+  const decks = base.decks.some((x) => x.id === d.id) ? base.decks.map((x) => (x.id === d.id ? d : x)) : [...base.decks, d];
+  const all = [...base.edges.filter((e) => e.deckId !== d.id), ...edges];
+  const synced = syncCards(decks, all, base.cards, now);
+  return {
+    next: { ...base, decks, edges: all, cards: synced.cards } as T,
+    change: { decks: [d], edges: [{ deckId: d.id, edges }], cards: synced.added, deleteCards: synced.removed },
+  };
 }
 
 /** What training needs for one card of one deck: the moves accepted there and a path to show as context. */
@@ -88,6 +101,22 @@ export function deckCounts(drills: Drill[], now: Date, newLeft: number, startMov
     learn,
     due: review + Math.min(learn, Math.max(0, newLeft)),
   };
+}
+
+/** "Today" for the whole Library, counted once per move across decks, as Train all asks it. `day` is the budget's day. */
+export function todaySummary(lib: LibraryData & { settings: Settings; newToday: number }, day: string, secondsPerMove: number): TodaySummary {
+  const cards = new Map(lib.cards.map((c) => [c.id, c]));
+  const edgesOf = new Map<string, Edge[]>(lib.decks.map((d) => [d.id, []]));
+  for (const e of lib.edges) edgesOf.get(e.deckId)?.push(e);
+  const learned = new Map<string, number>();
+  const fresh = new Set<string>();
+  for (const d of lib.decks)
+    for (const x of deckDrills(d, edgesOf.get(d.id)!, cards)) {
+      if (x.move < d.startMove) continue;
+      if (isNew(x.card)) fresh.add(x.card.id);
+      else learned.set(x.card.id, Math.floor(x.card.fsrs.due.getTime() / 60000));
+    }
+  return { v: 1, due: [...learned.values()].sort((a, b) => a - b), fresh: fresh.size, newPerDay: lib.settings.newPerDay, newDay: day, newToday: lib.newToday, secondsPerMove };
 }
 
 /** Cards due now, most overdue first, then up to `newLeft` new cards, shallowest first. */
