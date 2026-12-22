@@ -4,7 +4,8 @@
 // code from the Lichess login. This module sends exactly five things and nothing else:
 //   the page (site + path, never anything after ? or #), the page title, the site the visitor came from
 //   (first view only), the screen width, and a campaign tag if the link carried one (utm_source, ref…).
-// A named event (one so far: a click on the support link) sends only the site, the event's name and a title.
+// A named event (two so far: a click on the support link, and a part of the site that did not load) sends only the
+// site, the event's name and a title.
 // No cookies are set and nothing is saved in the browser. Nothing is sent from other hosts (forks, localhost),
 // from automated browsers, or when the browser asks not to be tracked.
 

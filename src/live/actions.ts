@@ -1,5 +1,5 @@
-// The match hub's Edge Function: the only write path, and whoami. Plain fetch, without supabase-js, so the account
-// menu in the top bar can use it on every tab without loading the database client.
+// The match hub's Edge Function: the only write path, and whoami. Kept apart from the reads in api.ts: the account menu
+// in the top bar uses it on every tab.
 import { API_URL, SUPABASE_KEY } from './config';
 import { getToken } from './lichessAuth';
 import type { Finalist, LiveGame, Me, Pick } from './types';

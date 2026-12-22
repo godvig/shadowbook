@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, useEffect, useState } from 'react';
 import { Home } from './views/Home';
 import { Report } from './views/Report';
 import { Game, type GameSettings, type FinishedGame } from './views/Game';
@@ -15,11 +15,13 @@ import { reviewIdFrom } from './live/review';
 import { accountSlot } from './live/account';
 import { useAccount } from './live/useAccount';
 import { AccountMenu } from './components/AccountMenu';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { reloadOnce } from './lib/reloadOnce';
 
 // The Library (and its opening names) loads only when opened, so Spar and Match do not carry it.
-const Library = lazy(() => import('./views/Library').then((m) => ({ default: m.Library })));
-// The match hub, and with it the database client (supabase-js), loads only on the match view.
-const Match = lazy(() => import('./views/Match').then((m) => ({ default: m.Match })));
+const Library = lazy(reloadOnce(() => import('./views/Library').then((m) => ({ default: m.Library }))));
+// The match hub loads only on the match view.
+const Match = lazy(reloadOnce(() => import('./views/Match').then((m) => ({ default: m.Match }))));
 
 type View =
   | { name: 'home' }
@@ -32,7 +34,8 @@ type View =
 
 function viewFromLocation(): View {
   if (location.hash === '#privacy') return { name: 'privacy' };
-  if (isLibraryHash(location.hash) || isLibraryOAuthReturn()) return { name: 'library' };
+  // What the Library was opened to do is still there after a reload (setView below, and lib/reloadOnce.ts).
+  if (isLibraryHash(location.hash) || isLibraryOAuthReturn()) return { name: 'library', start: history.state?.start };
   if (isMatchPath(location.pathname) || location.hash === '#match' || reviewIdFrom(location.hash) !== null || isOAuthReturn()) return { name: 'match' };
   return { name: 'home' };
 }
@@ -51,8 +54,9 @@ export default function App() {
     } else {
       // The Library keeps its own address below #library (rep/route.ts) when it is already showing.
       const target = v.name === 'privacy' ? '/#privacy' : v.name === 'library' ? (v.start || v.key || !isLibraryHash(location.hash) ? '/#library' : `/${location.hash}`) : '/';
-      if (onMatch) history.pushState(null, '', target);
-      else if (`${location.pathname}${location.hash}` !== target) history.replaceState(null, '', target);
+      const state = v.name === 'library' && v.start ? { start: v.start } : null;
+      if (onMatch) history.pushState(state, '', target);
+      else if (`${location.pathname}${location.hash}` !== target) history.replaceState(state, '', target);
     }
   };
 
@@ -144,9 +148,9 @@ export default function App() {
           </p>
         )}
         {view.name === 'library' && (
-          <Suspense fallback={<div className="card rep-wrap"><p className="muted" role="status">Loading your library…</p></div>}>
-            <Library key={view.key} opponent={opponent} start={view.start} />
-          </Suspense>
+          <ErrorBoundary key={view.key} loading={<div className="card rep-wrap"><p className="muted" role="status">Loading your library…</p></div>}>
+            <Library opponent={opponent} start={view.start} />
+          </ErrorBoundary>
         )}
         {view.name === 'privacy' && <Privacy onBack={() => setView({ name: 'match' })} />}
         {view.name === 'match' && noteLang && (
@@ -155,7 +159,7 @@ export default function App() {
           </p>
         )}
         {view.name === 'match' && (
-          <Suspense fallback={<p className="muted match-loading" role="status">Loading the match…</p>}>
+          <ErrorBoundary loading={<p className="muted match-loading" role="status">Loading the match…</p>}>
             <Match
               account={account}
               onPrivacy={() => setView({ name: 'privacy' })}
@@ -169,7 +173,7 @@ export default function App() {
               }}
               onLibrary={(st) => setView({ name: 'library', start: st, key: Date.now() })}
             />
-          </Suspense>
+          </ErrorBoundary>
         )}
         {view.name === 'home' && (
           <Home

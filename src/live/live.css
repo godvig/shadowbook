@@ -15,6 +15,7 @@
 .live .gold { color: var(--lv-gold); }
 .live .blue { color: var(--lv-blue); }
 .live h2 { font-family: var(--lv-display); font-weight: 800; text-transform: uppercase; letter-spacing: 0.01em; font-size: 32px; line-height: 1; margin: 0; }
+.live .card h2 { margin-bottom: 10px; }
 .live .lv-muted { color: var(--lv-muted); font-size: 14px; margin: 0; }
 
 .lv-banner { position: relative; overflow: hidden; border-radius: var(--radius-card); background: var(--lv-bg); min-height: 520px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 26%; align-content: start; padding: 48px 40px 120px; border: 1px solid var(--lv-line); }
@@ -112,10 +113,13 @@
 .lv-line .time { flex: none; color: var(--lv-muted); }
 .lv-line .nick { flex: none; color: var(--lv-gold); font-weight: 600; }
 .lv-line .text { min-width: 0; overflow-wrap: anywhere; }
+/* On a phone nothing is left beside the time and the name: the text gets the row below. */
+@media (max-width: 560px) { .lv-line { flex-wrap: wrap; } .lv-line .text { flex: 1 1 200px; } }
 .lv-line .mod { margin-left: auto; display: flex; gap: 4px; }
 .lv-line .mod button { background: none; border: 1px solid var(--lv-line2); color: var(--lv-coral); border-radius: var(--radius-control); font: 12px var(--lv-mono); cursor: pointer; }
 .lv-send { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; background: var(--panel); border-top: 1px solid var(--lv-line2); }
 .lv-send .grow { flex: 1 1 200px; }
+.lv-chat .lv-notice { margin: 0 14px 10px; }
 
 .lv-scroll { overflow-x: auto; }
 .lv-games table { width: 100%; border-collapse: collapse; min-width: 520px; font-size: 15px; }

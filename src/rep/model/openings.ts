@@ -9,7 +9,12 @@ export type OpeningMap = Record<string, [string, string]>;
 
 let loading: Promise<OpeningMap> | null = null;
 export function loadOpenings(): Promise<OpeningMap> {
-  loading ??= import('./openings.json?raw').then((m) => JSON.parse(m.default) as OpeningMap);
+  loading ??= import('./openings.json?raw')
+    .then((m) => JSON.parse(m.default) as OpeningMap)
+    .catch((error) => {
+      loading = null; // The next call asks again.
+      throw error;
+    });
   return loading;
 }
 

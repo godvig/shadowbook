@@ -42,6 +42,9 @@ export function isOpen(g: LiveGame, now = Date.now()): boolean {
 /** The game people should be predicting next. */
 export const nextGame = (games: LiveGame[], now = Date.now()) => games.find((g) => isOpen(g, now)) ?? null;
 
+/** The games as read again. A game that has not changed keeps its object, so that what is half typed in its Admin form stays. */
+export const keepUnchanged = (before: LiveGame[], after: LiveGame[]) => after.map((g) => before.find((b) => JSON.stringify(b) === JSON.stringify(g)) ?? g);
+
 /** Same scoring as the leaderboard view: 1 point, or 2 when under a third of voters agreed. */
 export function pointsFor(pick: Pick, winner: Pick | null, share: number): number {
   if (!winner || pick !== winner) return 0;

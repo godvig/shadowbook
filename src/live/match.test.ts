@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { callLabel, championOf, loadState, communityCall, countdown, stepKey, fmtScore, isOpen, matchScore, moveLabel, nextGame, percentages, pointsFor, positionAt, sanMoves, winnerOf } from './match';
+import { callLabel, championOf, keepUnchanged, loadState, communityCall, countdown, stepKey, fmtScore, isOpen, matchScore, moveLabel, nextGame, percentages, pointsFor, positionAt, sanMoves, winnerOf } from './match';
 import { base64url, challengeFor } from './lichessAuth';
 import type { LiveGame } from './types';
 
@@ -150,5 +150,14 @@ describe('load state', () => {
     expect(loadState(false, true)).toBe('loading');
     expect(loadState(true, false)).toBe('ready');
     expect(loadState(true, true)).toBe('failed');
+  });
+});
+
+describe('the games read again', () => {
+  it('keeps the object of a game that has not changed, so that a half-filled form for it stays', () => {
+    const before = [g({ id: 1 }), g({ id: 2 })];
+    const after = keepUnchanged(before, [g({ id: 1 }), g({ id: 2, opening: 'Ruy Lopez' }), g({ id: 3 })]);
+    expect(after[0]).toBe(before[0]);
+    expect(after.slice(1)).toEqual([g({ id: 2, opening: 'Ruy Lopez' }), g({ id: 3 })]);
   });
 });

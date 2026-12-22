@@ -1,14 +1,16 @@
-import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Board } from '../components/Board';
+import { ErrorBoundary } from '../components/ErrorBoundary';
 import { sansToUcis } from '../lib/chess';
 import { MAIA_ELO_MAX } from '../lib/maia';
 import { demoOpponent, scout, type Opponent } from '../lib/opponent';
 import { availablePresets, bookExit, loadPreset, type PresetId } from '../lib/presets';
+import { reloadOnce } from '../lib/reloadOnce';
 import { SourceError } from '../lib/sources';
 import * as api from '../live/api';
 import { getToken, login } from '../live/lichessAuth';
 import type { Account } from '../live/useAccount';
-import { championOf, clocksAt, countdown, pointsFor, fmtScore, isOpen, loadState, matchScore, moveLabel, nextGame, percentages, positionAt, sanMoves, stepKey, winnerOf } from '../live/match';
+import { championOf, clocksAt, countdown, pointsFor, fmtScore, isOpen, keepUnchanged, loadState, matchScore, moveLabel, nextGame, percentages, positionAt, sanMoves, stepKey, winnerOf } from '../live/match';
 import { NAMES, type Finalist, type LiveGame, type Me, type Message, type Pick, type SyncSettings } from '../live/types';
 import type { Color } from '../lib/types';
 import type { GameSettings } from './Game';
@@ -26,7 +28,7 @@ import type { LibraryStart } from './Library';
 import '../live/live.css';
 
 // The review page loads only when a game is opened.
-const GameReview = lazy(() => import('./GameReview'));
+const GameReview = lazy(reloadOnce(() => import('./GameReview')));
 
 const PICKS: { pick: Pick; label: string }[] = [
   { pick: 'gukesh', label: 'Gukesh wins' },
@@ -73,6 +75,8 @@ export function Match({
   // Bumped by "Try again" to fetch the games and messages once more.
   const [attempt, setAttempt] = useState(0);
   const [notice, setNotice] = useState('');
+  /** Shown in the chat itself: the hub's own notice is far above it. */
+  const [chatNotice, setChatNotice] = useState('');
   const [presets, setPresets] = useState<PresetId[]>([]);
 
   useEffect(() => {
@@ -87,10 +91,22 @@ export function Match({
     api.loadMatchWinner().then(setMatchWinner).catch(() => {});
     api.loadLeaderboard().then(setLeaders).catch(() => {});
   }, []);
-  // A deleted account takes its predictions with it.
+  // Nothing is pushed to the page: what you change yourself is read again.
+  const refreshChat = useCallback(() => {
+    Promise.all([api.loadMessages().then(setMessages), api.loadReactions().then(setReactions)]).catch(() =>
+      setChatNotice('Your change was saved, but the chat could not be read again because the match server did not answer. Reload the page to see it.'),
+    );
+  }, []);
+  const refreshGames = useCallback(() => {
+    api.loadGames().then((read) => setGames((shown) => keepUnchanged(shown, read))).catch(() => {});
+    refreshStats();
+  }, [refreshStats]);
+  // A deleted account takes its predictions and messages with it.
   useEffect(() => {
-    if (account.deletions) refreshStats();
-  }, [account.deletions, refreshStats]);
+    if (!account.deletions) return;
+    refreshStats();
+    refreshChat();
+  }, [account.deletions, refreshStats, refreshChat]);
 
   useEffect(() => {
     let current = true;
@@ -132,35 +148,7 @@ export function Match({
   useEffect(() => {
     refreshStats();
     const poll = setInterval(refreshStats, 20_000);
-    const ch = api.supabase
-      .channel('match-live')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'games' }, (p) => {
-        const g = p.new as LiveGame;
-        setGames((gs) => gs.map((x) => (x.id === g.id ? g : x)));
-        refreshStats();
-      })
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (p) => {
-        setMessages((ms) => [...ms, p.new as Message].slice(-500));
-      })
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'reactions' }, (p) => {
-        setReactions((rs) => [...rs, p.new as Reaction]);
-      })
-      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'reactions' }, (p) => {
-        const o = p.old as Partial<Reaction>;
-        setReactions((rs) => {
-          const i = rs.findIndex((r) => r.message_id === o.message_id && r.lichess_id === o.lichess_id && r.glyph === o.glyph);
-          return i < 0 ? rs : [...rs.slice(0, i), ...rs.slice(i + 1)];
-        });
-      })
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages' }, (p) => {
-        const m = p.new as Message & { hidden: boolean };
-        if (m.hidden) setMessages((ms) => ms.filter((x) => x.id !== m.id));
-      })
-      .subscribe();
-    return () => {
-      clearInterval(poll);
-      api.supabase.removeChannel(ch);
-    };
+    return () => clearInterval(poll);
   }, [refreshStats]);
 
   const score = matchScore(games);
@@ -252,6 +240,11 @@ export function Match({
 
   if (reviewId !== null) {
     const g = games.find((x) => x.id === reviewId);
+    const toHub = (
+      <button className="lv-link" onClick={leaveReview}>
+        ← Match hub
+      </button>
+    );
     return (
       <div className="live">
         {notice && (
@@ -260,9 +253,9 @@ export function Match({
           </p>
         )}
         {g ? (
-          <Suspense fallback={<p className="lv-muted">Opening the game…</p>}>
+          <ErrorBoundary loading={<p className="lv-muted">Opening the game…</p>} exit={toHub}>
             <GameReview game={g} tally={tally[g.id] ?? {}} presets={presets} actions={reviewActions} />
-          </Suspense>
+          </ErrorBoundary>
         ) : (
           <div className="lv-card">
             {status === 'failed' ? (
@@ -272,24 +265,30 @@ export function Match({
                 {status === 'loading' ? 'Loading the game…' : `There is no game ${reviewId} yet.`}
               </p>
             )}
-            <button className="lv-link" onClick={leaveReview}>
-              ← Match hub
-            </button>
+            {toHub}
           </div>
         )}
       </div>
     );
   }
 
-  const guard = async (fn: () => Promise<unknown>) => {
-    if (!getToken()) return login();
+  /** Does something in your name and says what went wrong. True when it worked. */
+  const guard = async (fn: () => Promise<unknown>, say = setNotice) => {
+    if (!getToken()) {
+      await login();
+      return false;
+    }
     try {
-      setNotice('');
+      say('');
       await fn();
+      return true;
     } catch (e) {
-      setNotice((e as Error).message);
+      say((e as Error).message);
+      return false;
     }
   };
+  /** For what changes the chat: the chat is read again afterwards. */
+  const guardChat = (fn: () => Promise<unknown>) => guard(async () => { await fn(); refreshChat(); }, setChatNotice);
 
   return (
     <div className="live">
@@ -414,7 +413,7 @@ export function Match({
           guard(async () => {
             await api.predictMatch(p);
             await refreshMe();
-            api.loadMatchTally().then(setMatchTally);
+            refreshStats();
           })
         }
       />
@@ -424,20 +423,11 @@ export function Match({
         live={live}
         messages={messages}
         reactions={reactions}
-        onReport={(id) => guard(async () => { await api.report(id); setNotice('Thanks. The report was sent to the moderators.'); })}
-        onReact={(id, glyph) =>
-          guard(async () => {
-            const { on } = await api.react(id, glyph);
-            // Optimistic for the reactor; realtime brings everyone else's.
-            setReactions((rs) => {
-              const mine = (r: Reaction) => r.message_id === id && r.lichess_id === me?.id && r.glyph === glyph;
-              if (on) return rs.some(mine) ? rs : [...rs, { message_id: id, lichess_id: me!.id, glyph }];
-              return rs.filter((r) => !mine(r));
-            });
-          })
-        }
+        notice={chatNotice}
+        onReport={(id) => guardChat(async () => { await api.report(id); setChatNotice('Thanks. The report was sent to the moderators.'); })}
+        onReact={(id, glyph) => guardChat(() => api.react(id, glyph))}
         reviewLink={(id) => ({ href: reviewHash(id), onClick: openReview(id) })}
-        me={me} onPost={(gid, ply, body) => guard(() => api.post(gid, ply, body))} onHide={(id) => guard(() => api.adminHide(id))} onBan={(id) => guard(() => api.adminBan(id))} />
+        me={me} onPost={(gid, ply, body) => guardChat(() => api.post(gid, ply, body))} onHide={(id) => guardChat(() => api.adminHide(id))} onBan={(id) => guardChat(() => api.adminBan(id))} />
 
       <StatsSection games={games} tally={tally} me={me} />
 
@@ -558,9 +548,9 @@ export function Match({
       </section>
 
 
-      {me?.admin && <ModerationPanel guard={guard} winner={matchWinner} onWinner={setMatchWinner} />}
-      {me?.admin && <SyncPanel guard={guard} />}
-      {me?.admin && <AdminPanel games={games} onSave={(id, patch) => guard(() => api.adminGame(id, patch))} />}
+      {me?.admin && <ModerationPanel guard={guard} winner={matchWinner} onWinner={setMatchWinner} onChat={refreshChat} />}
+      {me?.admin && <SyncPanel guard={guard} onSynced={refreshGames} />}
+      {me?.admin && <AdminPanel games={games} onSave={(id, patch) => guard(async () => { await api.adminGame(id, patch); refreshGames(); })} />}
 
       <p className="lv-foot">
         No money, only points. Be kind on the board. Not affiliated with FIDE.{' '}
@@ -691,6 +681,7 @@ function LiveRoom({
   live,
   messages,
   reactions,
+  notice,
   onReact,
   onReport,
   me,
@@ -704,10 +695,12 @@ function LiveRoom({
   live: LiveGame | null;
   messages: Message[];
   reactions: Reaction[];
+  notice: string;
   onReact: (messageId: number, glyph: Glyph) => void;
   onReport: (messageId: number) => void;
   me: Me | null;
-  onPost: (gameId: number | null, ply: number, body: string) => Promise<void>;
+  /** True when the message was sent. */
+  onPost: (gameId: number | null, ply: number, body: string) => Promise<boolean>;
   onHide: (id: number) => void;
   onBan: (lichessId: string) => void;
 }) {
@@ -751,8 +744,7 @@ function LiveRoom({
     e.preventDefault();
     const text = draft.trim();
     if (!text) return;
-    await onPost(active, game ? sans.length : 0, text);
-    setDraft('');
+    if (await onPost(active, game ? sans.length : 0, text)) setDraft('');
   }
 
   return (
@@ -940,6 +932,11 @@ function LiveRoom({
             </div>
           ))}
         </div>
+        {notice && (
+          <p className="lv-notice" role="alert">
+            {notice}
+          </p>
+        )}
         <form className="lv-send" onSubmit={send}>
           {game && <span className="tag">@ {moveLabel(sans, sans.length)}</span>}
           {me ? (
@@ -1033,15 +1030,18 @@ function AdminPanel({ games, onSave }: { games: LiveGame[]; onSave: (id: number,
   );
 }
 
-function SyncPanel({ guard }: { guard: (fn: () => Promise<unknown>) => Promise<unknown> }) {
+function SyncPanel({ guard, onSynced }: { guard: (fn: () => Promise<unknown>) => Promise<unknown>; onSynced: () => void }) {
   const [sync, setSync] = useState<SyncSettings | null>(null);
   const [link, setLink] = useState('');
   const [result, setResult] = useState('');
   const reload = useCallback(() => {
-    api.loadSync().then((s) => {
-      setSync(s);
-      if (s?.broadcast_id) setLink((l) => l || s.broadcast_id || '');
-    });
+    api
+      .loadSync()
+      .then((s) => {
+        setSync(s);
+        if (s?.broadcast_id) setLink((l) => l || s.broadcast_id || '');
+      })
+      .catch(() => {});
   }, []);
   useEffect(() => {
     reload();
@@ -1071,7 +1071,7 @@ function SyncPanel({ guard }: { guard: (fn: () => Promise<unknown>) => Promise<u
         >
           {sync?.enabled ? 'Sync is on – turn off' : 'Turn sync on'}
         </button>
-        <button className="btn small" onClick={() => guard(async () => { setResult((await api.adminSyncNow()).summary); reload(); })}>
+        <button className="btn small" onClick={() => guard(async () => { setResult((await api.adminSyncNow()).summary); reload(); onSynced(); })}>
           Sync now
         </button>
       </div>
@@ -1341,9 +1341,11 @@ function MatchWinnerCard({
   );
 }
 
-function ModerationPanel({ guard, winner, onWinner }: { guard: (fn: () => Promise<unknown>) => Promise<unknown>; winner: Finalist | null; onWinner: (w: Finalist | null) => void }) {
+function ModerationPanel({ guard, winner, onWinner, onChat }: { guard: (fn: () => Promise<unknown>) => Promise<unknown>; winner: Finalist | null; onWinner: (w: Finalist | null) => void; onChat: () => void }) {
   const [list, setList] = useState<api.ReportedMessage[] | null>(null);
   const load = () => guard(async () => setList((await api.adminReports()).messages));
+  // Hiding, restoring and banning change what the chat shows too.
+  const moderate = (fn: () => Promise<unknown>) => guard(async () => { await fn(); onChat(); await load(); });
   return (
     <section className="lv-card lv-admin" aria-labelledby="lv-mod-h">
       <h2 id="lv-mod-h">Moderation and result</h2>
@@ -1380,9 +1382,9 @@ function ModerationPanel({ guard, winner, onWinner }: { guard: (fn: () => Promis
                 {m.hidden ? ' · hidden' : ''}
               </span>
               <span className="lv-report-actions">
-                {!m.hidden && <button className="lv-link" onClick={() => guard(async () => { await api.adminHide(m.id); await load(); })}>Hide</button>}
-                <button className="lv-link" onClick={() => guard(async () => { await api.adminDismiss(m.id); await load(); })}>{m.hidden ? 'Restore' : 'Dismiss'}</button>
-                <button className="lv-link" onClick={() => guard(async () => { await api.adminBan(m.lichess_id); await load(); })}>Ban {m.username}</button>
+                {!m.hidden && <button className="lv-link" onClick={() => moderate(() => api.adminHide(m.id))}>Hide</button>}
+                <button className="lv-link" onClick={() => moderate(() => api.adminDismiss(m.id))}>{m.hidden ? 'Restore' : 'Dismiss'}</button>
+                <button className="lv-link" onClick={() => moderate(() => api.adminBan(m.lichess_id))}>Ban {m.username}</button>
               </span>
             </li>
           ))}
