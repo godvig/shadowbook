@@ -4,10 +4,11 @@ import type * as db from './db';
 import { FromGames } from './FromGames';
 import type { GamesSite } from './model/fromGames';
 import { chapterSource, fetchStudy, pgnSource } from './lichessStudy';
-import { parseBackup } from './model/backup';
+import type { Backup } from './model/backup';
 import { importMessage, importText } from './model/importer';
 import { loadOpenings } from './model/openings';
 import type { Card, Color, LibraryData } from './model/types';
+import { restoreFile } from './restoreFile';
 
 export type AddPanel = 'games' | 'study' | 'pgn' | 'board' | 'backup';
 
@@ -30,7 +31,7 @@ export function AddDialog(props: {
   /** Decks built from games were saved: close, and say so on the shelf. */
   onBuilt(next: LibraryData, change: db.Change, message: string): void;
   onNewDeck(color: Color): void;
-  onRestore(b: ReturnType<typeof parseBackup>): Promise<void>;
+  onRestore(b: Backup): Promise<void>;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [panel, setPanel] = useState<AddPanel | 'menu'>('menu');
@@ -50,12 +51,19 @@ export function AddDialog(props: {
     } else if (!props.open && d.open) d.close();
   }, [props.open]);
 
-  const runImport = async (text: string, source: Parameters<typeof importText>[2]['source']) => {
+  /** True when something came in. */
+  const runImport = async (text: string, source: Parameters<typeof importText>[2]['source']): Promise<boolean> => {
     const openings = await loadOpenings().catch(() => null);
-    const r = importText(props.lib, text, { color, source, openings: openings ?? {} });
+    let r: ReturnType<typeof importText>;
+    try {
+      r = importText(props.lib, text, { color, source, openings: openings ?? {} });
+    } catch {
+      setNotes(['Could not read those moves, so nothing was imported.']);
+      return false;
+    }
     if (r.decks.length) props.onImported(r.lib, { decks: r.write.decks, edges: r.write.edges, cards: r.write.cardsAdded, deleteCards: r.write.cardsRemoved }, r.decks[0].deck.id);
     setNotes([...importMessage(r), ...(openings ? [] : ['The opening names did not load, so a new opening may be named by its first moves. You can change the name on its page.'])]);
-    return r;
+    return r.decks.length > 0;
   };
 
   const show = (p: AddPanel | 'menu') => {
@@ -101,10 +109,9 @@ export function AddDialog(props: {
             setBusy(true);
             try {
               const { ref: at, pgn: text } = await fetchStudy(study);
-              const r = await runImport(text, (g) => chapterSource(g.tags, at));
-              if (r.decks.length) setStudy('');
+              if (await runImport(text, (g) => chapterSource(g.tags, at))) setStudy('');
             } catch (err) {
-              setNotes([err instanceof Error ? err.message : 'Could not import that study.']);
+              setNotes([(err as Error).message]);
             }
             setBusy(false);
           }}
@@ -136,8 +143,7 @@ export function AddDialog(props: {
               className="btn"
               disabled={!pgn.trim() || busy}
               onClick={async () => {
-                const r = await runImport(pgn, (g) => pgnSource(g.tags));
-                if (r.decks.length) setPgn('');
+                if (await runImport(pgn, (g) => pgnSource(g.tags))) setPgn('');
               }}
             >
               Import
@@ -170,15 +176,8 @@ export function AddDialog(props: {
             onChange={async (e) => {
               const f = e.target.files?.[0];
               e.target.value = '';
-              if (!f) return;
-              try {
-                const b = parseBackup(await f.text());
-                if (props.lib.decks.length && !window.confirm(`Replace your library (${props.lib.decks.length} openings) with this backup (${b.decks.length} openings)? This cannot be undone.`)) return;
-                await props.onRestore(b);
-                setNotes([`Restored ${b.decks.length} opening${b.decks.length === 1 ? '' : 's'} with ${b.cards.length} of your moves.`]);
-              } catch (err) {
-                setNotes([err instanceof Error ? err.message : 'Could not read that file.']);
-              }
+              const said = f && (await restoreFile(f, props.lib.decks.length, props.onRestore));
+              if (said) setNotes([said]);
             }}
           />
         </div>

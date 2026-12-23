@@ -3,9 +3,10 @@
 // sit beside the board.
 import { useState } from 'react';
 import { saveIdentity, useIdentity, type Identity } from '../lib/storage';
-import { parseBackup } from './model/backup';
+import type { Backup } from './model/backup';
 import { lastBackupLabel } from './model/backupReminder';
 import type { Deck, Settings } from './model/types';
+import { restoreFile } from './restoreFile';
 
 const SPEEDS = [
   { ms: 700, label: 'Slow' },
@@ -22,7 +23,7 @@ export function SettingsPage(props: {
   /** Resets one deck after a confirm; returns what to tell the person, or nothing if cancelled. */
   onReset(deck: Deck): string | undefined;
   onBackup(): void;
-  onRestore(b: ReturnType<typeof parseBackup>): Promise<void>;
+  onRestore(b: Backup): Promise<void>;
   onBack(): void;
 }) {
   const s = props.settings;
@@ -115,15 +116,8 @@ export function SettingsPage(props: {
               onChange={async (e) => {
                 const f = e.target.files?.[0];
                 e.target.value = '';
-                if (!f) return;
-                try {
-                  const b = parseBackup(await f.text());
-                  if (props.decks.length && !window.confirm(`Replace your library (${props.decks.length} openings) with this backup (${b.decks.length} openings)? This cannot be undone.`)) return;
-                  await props.onRestore(b);
-                  setNote(`Restored ${b.decks.length} opening${b.decks.length === 1 ? '' : 's'} with ${b.cards.length} of your moves.`);
-                } catch (err) {
-                  setNote(err instanceof Error ? err.message : 'Could not read that file.');
-                }
+                const said = f && (await restoreFile(f, props.decks.length, props.onRestore));
+                if (said) setNote(said);
               }}
             />
           </label>

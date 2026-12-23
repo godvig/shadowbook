@@ -60,5 +60,8 @@ export async function fetchStudy(input: string, fetcher: typeof fetch = fetch): 
     throw new Error(NETWORK_ERROR);
   }
   if (!res.ok) throw new Error(studyError(res.status, ref));
-  return { ref, pgn: await res.text() };
+  const pgn = await res.text().catch(() => {
+    throw new Error('The study did not arrive whole. Check your connection and try again.');
+  });
+  return { ref, pgn };
 }
