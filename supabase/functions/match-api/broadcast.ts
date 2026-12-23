@@ -1,5 +1,6 @@
-// Pure helpers for syncing the match from a Lichess broadcast. No Deno or network code here,
-// so the same file runs in the Edge Function and in the Vitest suite.
+// Pure helpers: syncing the match from a Lichess broadcast, and at the end what the function answers to whom.
+// No Deno or network code here, so the same file runs in the Edge Function and in the Vitest suite.
+// (scripts/bundle-function.mjs puts this file and index.ts into one. It knows of no others.)
 
 export type Finalist = 'gukesh' | 'sindarov';
 
@@ -143,4 +144,31 @@ export function planSync(rounds: BroadcastRound[], games: DbGame[], now: number)
     if (step.startsAt || step.fetchPgn) steps.push(step);
   }
   return steps;
+}
+
+export interface Refusal {
+  status: number;
+  error: string;
+}
+
+export interface User {
+  id: string;
+  username: string;
+}
+
+/**
+ * Whose token it is, by Lichess's answer (status 0 when there was none). Only a 401 from Lichess is a 401 here: the site
+ * forgets a login that gets one, and Lichess being busy or down must not log anybody out.
+ */
+export function whoFrom(status: number, account: { id?: unknown; username?: unknown } | null): { user: User } | Refusal {
+  if (status === 401) return { status: 401, error: 'Log in with Lichess first.' };
+  if (status !== 200 || !account?.id || !account.username) return { status: 503, error: 'Lichess did not answer. Try again in a minute.' };
+  return { user: { id: String(account.id).toLowerCase(), username: String(account.username) } };
+}
+
+/** What the match no longer takes once it has a winner. Data export, deletion, reports and moderation go on. */
+export const CLOSED_AFTER_THE_MATCH = ['post', 'react', 'predict', 'predict_match'];
+
+export function closedReply(action: unknown, winner: string | null | undefined): Refusal | null {
+  return winner && CLOSED_AFTER_THE_MATCH.includes(String(action)) ? { status: 409, error: 'The match is over. The chat is closed.' } : null;
 }
