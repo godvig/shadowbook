@@ -1,6 +1,6 @@
 // The views that load when they are opened are files named after one version of the site. A tab left open over a new
 // deploy asks for files that are gone, and only loading the page again gets it the new version.
-// Not for the bot's engine (maia.ts): a reload there would throw away the game being played.
+// Not for the bot's engine (maia.ts): it can be asked for again where it failed, and a reload would ask for an uploaded file again.
 
 const KEY = 'shadowbook.reloadedAt';
 /** Long enough to stop a loop, short enough that the next deploy gets its reload too. */
@@ -10,7 +10,7 @@ export const RELOAD_WAIT_MS = 10_000;
 
 interface Failure {
   siteAnswers: boolean;
-  /** Still at the view that did not load. Someone who has gone on may be in a game, which a reload would throw away. */
+  /** Still at the view that did not load. Someone who has gone on is not interrupted. */
   stillHere: boolean;
   /** 0 when this tab has not been reloaded before. */
   lastReload: number;

@@ -20,6 +20,8 @@ const data = JSON.parse(readFileSync(new URL('./smoke-fixture.json', import.meta
 /** Every kind of page, each with a text that shows only when its own view has rendered. */
 const PAGES_TO_OPEN = [
   ['/', 'Play the person, not the engine.'],
+  ['/#play/demo', 'Favourite lines'],
+  ['/#play/sindarov', 'Where the games come from'],
   ['/#library', 'Your library'],
   ['/#privacy', 'Who runs this'],
   ...PAGES.map((page) => [page.path, 'Match board']),
@@ -41,6 +43,72 @@ const loggedIn = () => {
   localStorage.setItem('shadowbook.lichessName', 'RookRita');
 };
 const openMatch = (page) => page.getByRole('button', { name: 'Match', exact: true }).click();
+/** Waits until the pieces on the board stand as in `fen`, of which this is the first field. */
+const position = (page, fen) =>
+  page.waitForFunction((want) => {
+    const pieces = [...document.querySelectorAll('cg-board piece')].map((piece) => {
+      const [color, role] = piece.className.split(' ');
+      const letter = role === 'knight' ? 'n' : role[0];
+      return [piece.cgKey, color === 'white' ? letter.toUpperCase() : letter];
+    });
+    const on = Object.fromEntries(pieces);
+    const ranks = [8, 7, 6, 5, 4, 3, 2, 1].map((rank) => [...'abcdefgh'].map((file) => on[file + rank] ?? 1).join(''));
+    return ranks.join('/').replace(/1+/g, (empty) => empty.length) === want;
+  }, fen);
+/** Clicks two squares of the board, seen from White. */
+const move = async (page, ...squares) => {
+  const { x, y, width } = await page.locator('cg-board').boundingBox();
+  for (const [file, rank] of squares) await page.mouse.click(x + (('abcdefgh'.indexOf(file) + 0.5) * width) / 8, y + ((8.5 - rank) * width) / 8);
+};
+const ONE_MOVE = 'rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR';
+const TWO_MOVES = 'rnbqkbnr/pp1p1ppp/4p3/2p5/4P3/5N2/PPPP1PPP/RNBQKB1R';
+/** Two moves against the demo player, who has only ever given one answer to each. The game outlives a reload, and Back. */
+const playAndReload = async (page) => {
+  await page.getByRole('button', { name: 'Start sparring' }).click();
+  await move(page, 'e2', 'e4');
+  await position(page, ONE_MOVE);
+  await move(page, 'g1', 'f3');
+  await position(page, TWO_MOVES);
+  await page.reload();
+  await position(page, TWO_MOVES);
+  await page.goBack();
+  await page.getByRole('button', { name: 'Continue your game (move 3)' }).waitFor();
+  await page.goForward();
+  await position(page, TWO_MOVES);
+  // "Back to report" is a step back, so Forward still leads to the game. The report was opened by its address, with no
+  // start page before it: there "Another player" is a step on, and Back leads to the report again.
+  await page.getByRole('button', { name: 'Back to report' }).click();
+  await page.getByRole('button', { name: 'Continue your game (move 3)' }).waitFor();
+  await page.goForward();
+  await position(page, TWO_MOVES);
+  await page.goBack();
+  await page.getByRole('button', { name: '← Another player' }).click();
+  await page.getByText('Play the person, not the engine.').waitFor();
+  await page.goBack();
+  await page.getByRole('button', { name: 'Continue your game (move 3)' }).click();
+  await position(page, TWO_MOVES);
+};
+/** From the start page "Another player" is a step back, so Forward leads to the report. */
+const anotherPlayer = async (page) => {
+  await demoFromBelow(page);
+  await page.getByRole('button', { name: '← Another player' }).click();
+  await page.getByText('Play the person, not the engine.').waitFor();
+  await page.goForward();
+};
+/** Asks for a bot whose games are slow to come, and goes on to the Library meanwhile. */
+const goOnMeanwhile = async (page) => {
+  const button = page.locator('#spar').getByRole('button', { name: 'Sindarov' });
+  await button.waitFor();
+  let send;
+  const wait = new Promise((resolve) => (send = resolve));
+  await page.route(/\/presets\/sindarov\.json$/, (route) => wait.then(() => route.continue()));
+  await button.click();
+  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await page.getByText('Your library', { exact: true }).waitFor();
+  send();
+  const taken = await page.getByText('Favourite lines').waitFor({ timeout: 2000 }).then(() => true, () => false);
+  if (taken) throw new Error('was taken to the report');
+};
 /** Presses a button while the page is scrolled to its end, as with a button at the bottom of a phone's screen. */
 const demoFromBelow = async (page) => {
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
@@ -56,6 +124,9 @@ const cases = [
   { name: `${REVIEW} with match data`, address: REVIEW, shows: 'Game 3', data },
   // A view you go to starts at its top. The hub has no heading of its own when it is not opened by its address.
   { name: 'Report from the end of the start page', address: '/', act: demoFromBelow, shows: 'Favourite lines', atTop: true },
+  { name: 'A game after a reload, and after Back and Forward', address: '/#play/demo', act: playAndReload, shows: 'Your move' },
+  { name: 'A report after "Another player" and Forward', address: '/', act: anotherPlayer, shows: 'Favourite lines' },
+  { name: 'The Library when a bot asked for before it comes late', address: HUB, act: goOnMeanwhile, shows: 'Your library' },
   { name: 'Match by its tab', address: '/', data, act: openMatch, shows: 'Match board', atTop: true },
   // The name shows on every tab, but only the match hub asks the match server about it.
   ...['/', '/#library'].map((address) => ({ name: `${address} when logged in`, address, setup: loggedIn, shows: 'RookRita', never: /supabase\.co/ })),
@@ -90,9 +161,9 @@ async function problemsWith({ address, shows, setup, data, act, gone, times, nev
   if (gone) await context.route(gone, (route) => route.fulfill({ status: 404 }).then(() => missed++), { times });
 
   await page.goto(origin + address).catch((e) => problems.push(e.message.split('\n')[0]));
-  if (act) await act(page);
+  if (act) await act(page).catch((e) => problems.push(e.message.split('\n')[0]));
   // Settle first: a page can show its text and then crash when its data arrives, or does not.
-  await page.waitForLoadState('networkidle');
+  await page.waitForLoadState('networkidle').catch(() => problems.push('never stopped loading'));
   await page.getByText(shows, { exact: true }).first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`never showed "${shows}"`));
   const seen = await page.evaluate(() => ({
     mains: document.querySelectorAll('main').length,

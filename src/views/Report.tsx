@@ -7,6 +7,7 @@ import { choiceShares, scorePct, scoreTone, type LineStat } from '../lib/book';
 import { START_FEN, playUci, ucisToSanLine } from '../lib/chess';
 import { clampElo, MAIA_ELO_MAX, MAIA_ELO_MIN } from '../lib/maia';
 import { ratingFor, withTimeClasses, type Opponent } from '../lib/opponent';
+import { gameAgainst, moveToContinue, type SavedGame } from '../lib/savedGame';
 import type { Color, TimeClass } from '../lib/types';
 import type { GameSettings } from './Game';
 
@@ -75,12 +76,14 @@ export function Report({
   opponent,
   onChange,
   onStart,
+  onContinue,
   onLibrary,
   onBack,
 }: {
   opponent: Opponent;
   onChange: (o: Opponent) => void;
   onStart: (s: GameSettings) => void;
+  onContinue: (g: SavedGame) => void;
   onLibrary?: (start: LibraryStart) => void;
   onBack: () => void;
 }) {
@@ -88,6 +91,8 @@ export function Report({
   const [elo, setElo] = useState(() => (opponent.preset ? MAIA_ELO_MAX : clampElo(Math.round(ratingFor(opponent) / 50) * 50)));
   const [yourElo, setYourElo] = useState(1500);
   const [useBook, setUseBook] = useState(true);
+  const [left] = useState(() => gameAgainst(opponent));
+  const leftAt = moveToContinue(left);
 
   const available = useMemo(() => CLASSES.filter((tc) => opponent.games.some((g) => g.timeClass === tc)), [opponent.games]);
   const { book } = opponent;
@@ -191,6 +196,11 @@ export function Report({
       <aside className="report-side">
         <div className="card">
           <h2>Spar {opponent.username}</h2>
+          {left && leftAt !== null && (
+            <button className="btn primary wide mt-2" onClick={() => onContinue(left)}>
+              Continue your game (move {leftAt})
+            </button>
+          )}
           <div className="field mt-3">
             <span className="small muted">You play</span>
             <div className="seg" role="group" aria-label="Your colour">
@@ -227,11 +237,10 @@ export function Report({
             Play their openings from their games
           </label>
           <button
-            className="btn primary"
-            style={{ width: '100%', marginTop: 18 }}
+            className={`btn wide mt-4${leftAt === null ? ' primary' : ''}`}
             onClick={() => onStart({ you: you === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : you, elo, yourElo, useBook })}
           >
-            Start sparring
+            {leftAt === null ? 'Start sparring' : 'Start a new game'}
           </button>
           {preset && (
             <p className="small muted mt-3 mb-0">

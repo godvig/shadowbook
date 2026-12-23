@@ -15,6 +15,16 @@ export class SourceError extends Error {
   }
 }
 
+/** What to tell someone whose player could not be read. `site` is where the games are, on a page that takes a PGN file too. */
+export function whyNotRead(e: unknown, site?: string): string {
+  if (!(e instanceof SourceError)) return "Couldn't read that player's games. Try again in a minute.";
+  if (e.kind === 'network' && site === 'chess.com') return `${e.message} chess.com sometimes blocks requests from other websites – try again, use Lichess, or upload a PGN export.`;
+  return e.kind === 'network' && site === 'lichess' ? `${e.message} You can also upload a PGN export.` : e.message;
+}
+
+/** Can asking again end differently? Not for a name that nobody has, or for a player without games. */
+export const worthRetrying = (e: unknown): boolean => !(e instanceof SourceError) || e.kind === 'network' || e.kind === 'other';
+
 export interface FetchOptions {
   onProgress?: (msg: string) => void;
   signal?: AbortSignal;
@@ -31,7 +41,7 @@ async function fetchJson<T>(url: string, signal?: AbortSignal): Promise<T> {
       res = await fetch(url, { signal });
     } catch (e) {
       if (signal?.aborted) throw e;
-      if (attempt === 2) throw new SourceError('Could not reach the server. Check your connection, or upload a PGN file instead.', 'network');
+      if (attempt === 2) throw new SourceError('Could not reach chess.com. Check your connection.', 'network');
       await sleep(800 * (attempt + 1));
       continue;
     }
@@ -40,7 +50,7 @@ async function fetchJson<T>(url: string, signal?: AbortSignal): Promise<T> {
       await sleep(1500 * (attempt + 1));
       continue;
     }
-    if (!res.ok) throw new SourceError(`The server answered ${res.status}.`, 'other');
+    if (!res.ok) throw new SourceError(`chess.com answered ${res.status}. Try again in a minute.`, 'other');
     return (await res.json()) as T;
   }
   throw new SourceError('The server is busy. Try again in a minute.', 'network');
@@ -150,10 +160,10 @@ export async function fetchLichess(username: string, opts: FetchOptions & { max?
       signal: opts.signal,
     });
   } catch {
-    throw new SourceError('Could not reach Lichess. Check your connection, or upload a PGN file instead.', 'network');
+    throw new SourceError('Could not reach Lichess. Check your connection.', 'network');
   }
   if (res.status === 404) throw new SourceError('No player with that username was found on Lichess.', 'not-found');
-  if (!res.ok) throw new SourceError(`Lichess answered ${res.status}.`, 'other');
+  if (!res.ok) throw new SourceError(`Lichess answered ${res.status}. Try again in a minute.`, 'other');
   const games: Game[] = [];
   for (const line of (await res.text()).split('\n')) {
     if (!line.trim()) continue;
