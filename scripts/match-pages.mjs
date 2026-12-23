@@ -110,7 +110,8 @@ export const PAGES = [
     sourceLink: 'Källkod på GitHub',
   },
   {
-    // The Uzbek and Hindi texts are from before the match. They wait for someone who speaks the language.
+    // The Uzbek and Hindi texts are from before the match, and `result` on top says so and how it ended. New texts wait
+    // for someone who speaks the language.
     // Uzbek, Latin script. The challenger is "Javohir Sindorov" in Uzbek; the international spelling is given once.
     lang: 'uz',
     label: 'O‘zbekcha',
@@ -124,6 +125,7 @@ export const PAGES = [
     eventName: 'Shaxmat bo‘yicha jahon chempionati 2026: Gukesh – Sindorov',
     challengerAlias: 'Javohir Sindorov',
     heading: 'Sindorov – Gukesh: shaxmat bo‘yicha jahon chempionati 2026 – bashorat va jonli chat',
+    result: 'Bahs 2026-yil 10-dekabrda yakunlandi: Javohir Sindorov Gukeshni 7½–5½ hisobida yengib, jahon chempioni bo‘ldi. Quyidagi matn bahsdan oldin yozilgan.',
     intro: [
       'Shaxmat bo‘yicha 2026-yilgi jahon chempionati – Jenevada o‘tadigan, 14 ta klassik partiyadan iborat bahs. Unda amaldagi jahon chempioni, hindistonlik Gukesh Dommaraju va da’vogar, o‘zbekistonlik Javohir Sindorov (xalqaro yozilishi – Javokhir Sindarov) kuch sinashadi. 1-partiya 2026-yil 24-noyabrda o‘ynaladi; birinchi bo‘lib 7,5 ochko to‘plagan shaxmatchi jahon chempioni bo‘ladi.',
       'Shadowbook Live – bahsni kuzatib borish uchun bepul sayt. Har bir partiya natijasini bashorat qiling, reyting jadvalida yuqoriga ko‘tariling, yurishlar va soatlarni jonli kuzating hamda har bir xabar o‘zi yozilgan yurishga bog‘lanadigan chatda partiyani muhokama qiling. Partiya tugagach, uning debyutini odamdek o‘ynaydigan botga qarshi o‘zingiz o‘ynab ko‘ring. Sayt interfeysi ingliz tilida.',
@@ -169,6 +171,7 @@ export const PAGES = [
     ogImageAlt: 'स्पॉटलाइट में एक काला प्यादा, दोनों ओर गुकेश और सिंदारोव के नाम।',
     eventName: 'विश्व शतरंज चैंपियनशिप 2026: गुकेश बनाम सिंदारोव',
     heading: 'गुकेश बनाम सिंदारोव: विश्व शतरंज चैंपियनशिप 2026 – भविष्यवाणी और लाइव चैट',
+    result: 'यह मुकाबला 10 दिसंबर 2026 को खत्म हो गया: जावोखिर सिंदारोव ने गुकेश को 7½–5½ से हराया और विश्व चैंपियन बने। नीचे का लेख मुकाबले से पहले लिखा गया था।',
     intro: [
       'विश्व शतरंज चैंपियनशिप 2026 (FIDE World Chess Championship 2026) जिनेवा में खेला जाने वाला 14 बाजियों का मुकाबला है। इसमें मौजूदा विश्व चैंपियन, भारत के डी गुकेश (गुकेश डोम्माराजू) और चैलेंजर, उज्बेकिस्तान के जावोखिर सिंदारोव आमने-सामने होंगे। पहली बाजी 24 नवंबर 2026 को खेली जाएगी; जो खिलाड़ी पहले 7.5 अंक तक पहुंचेगा, वही विश्व चैंपियन बनेगा।',
       'Shadowbook Live इस मुकाबले को फॉलो करने के लिए एक मुफ्त साइट है। हर बाजी के नतीजे की भविष्यवाणी (प्रेडिक्शन) करें, लीडरबोर्ड में ऊपर चढ़ें, चालें और घड़ियां लाइव देखें, और ऐसी चैट में बाजी पर चर्चा करें जहां हर संदेश उसी चाल से जुड़ा रहता है जिस पर वह लिखा गया था। बाजी खत्म होने के बाद उसकी ओपनिंग खुद खेलकर देखें – ऐसे बॉट के खिलाफ जो इंसान की तरह खेलता है। साइट का इंटरफेस अंग्रेजी में है।',
@@ -316,7 +319,7 @@ ${JSON.stringify(structuredData(page), null, 2).replace(/</g, '\\u003c')}
   <body data-view="match">
     ${root}
     <section class="seo-content" aria-labelledby="seo-h">
-      <h1 id="seo-h">${esc(page.heading)}</h1>
+      <h1 id="seo-h">${esc(page.heading)}</h1>${page.result ? `\n      <p><strong>${esc(page.result)}</strong></p>` : ''}
 ${page.intro.map((p) => `      <p>${esc(p)}</p>`).join('\n')}${page.games ? gamesTable(page.games) : ''}
       <h2>${esc(page.howHeading)}</h2>
       <ul>

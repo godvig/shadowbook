@@ -34,6 +34,8 @@ describe('Lichess study', () => {
       throw new TypeError('Failed to fetch');
     }) as unknown as typeof fetch;
     await expect(fetchStudy(link, offline)).rejects.toThrow(NETWORK_ERROR);
+    const brokenOff = (async () => ({ ok: true, status: 200, text: () => Promise.reject(new TypeError('network error')) })) as unknown as typeof fetch;
+    await expect(fetchStudy(link, brokenOff)).rejects.toThrow('The study did not arrive whole. Check your connection and try again.');
     // Not "nonsense": eight letters is a valid bare study id, and that would reach the network.
     await expect(fetchStudy('not a link', offline)).rejects.toThrow('That is not a Lichess study link.');
   });

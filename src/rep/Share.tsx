@@ -1,7 +1,7 @@
 // Send to Lichess: tick decks, choose a new study or one of yours, and each deck becomes a chapter. A one-way copy;
 // the calls are in lichessShare.ts. Connecting to Lichess goes to Lichess and back, so the ticks are kept for it.
 import { useEffect, useState } from 'react';
-import { chapterIds, completeConnect, connect, disconnect, LichessError, listStudies, MAX_CHAPTERS, sendDecks, shareToken, STUDIES_PER_DAY, whoami, type SendResult, type StudyMeta, type Visibility } from './lichessShare';
+import { chapterIds, completeConnect, connect, disconnect, LichessError, listStudies, MAX_CHAPTERS, sendDecks, shareToken, STUDIES_PER_DAY, whoami, whyNotSent, type SendResult, type StudyMeta, type Visibility } from './lichessShare';
 import type { Deck } from './model/types';
 import { isLibraryOAuthReturn } from '../live/lichessAuth';
 
@@ -32,7 +32,7 @@ export function Share(props: {
 
   const fail = (e: unknown) => {
     if (e instanceof LichessError && e.status === 401) setToken(null);
-    setError(e instanceof Error ? e.message : 'Something went wrong.');
+    setError(whyNotSent(e));
   };
 
   // Back from Lichess: finish the login, and tick again what was ticked.
@@ -159,7 +159,7 @@ export function Share(props: {
               Lichess will ask you to let Shadowbook read and write your studies. This login is only for sending openings and is separate from the Match tab's. Only
               the openings you send leave this browser.
             </p>
-            <button className="btn primary" disabled={!chosen.length} onClick={() => void connect([...ticked])}>
+            <button className="btn primary" disabled={!chosen.length} onClick={() => connect([...ticked]).catch(fail)}>
               Connect to Lichess
             </button>
           </>
@@ -239,9 +239,9 @@ export function Share(props: {
         {result && (
           <div className="send-result" role="status">
             <p>
-              {result.sent.length ? (
+              {result.sent.length || result.unsure ? (
                 <>
-                  Sent {result.sent.length} deck{result.sent.length === 1 ? '' : 's'} to{' '}
+                  {result.sent.length ? `Sent ${result.sent.length} opening${result.sent.length === 1 ? '' : 's'} to` : 'The study is'}{' '}
                   <a href={result.url} target="_blank" rel="noreferrer">
                     {result.name}
                   </a>

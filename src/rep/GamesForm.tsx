@@ -2,7 +2,7 @@
 // then which time classes and how many of the newest games. Games are fetched in this browser and kept, truncated
 // to the opening, in the Library's cache store, so coming back does not fetch them all again.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { fetchChessCom, fetchLichess } from '../lib/sources';
+import { fetchChessCom, fetchLichess, SourceError, whyNotRead } from '../lib/sources';
 import { loadIdentity, saveIdentity, useIdentity } from '../lib/storage';
 import type { Game, TimeClass } from '../lib/types';
 import * as db from './db';
@@ -82,7 +82,7 @@ export function GamesForm(props: {
       // chess.com archives are monthly; one more than the window covers its first month. The window cuts the rest.
       const games = site === 'chesscom' ? await fetchChessCom(name, { ...opts, months: months + 1 }) : await fetchLichess(name, { ...opts, since: since.getTime(), max: LICHESS_MAX });
       const w = gamesInWindow(games, name, months);
-      if (!w.games.length) throw new Error(`No games by ${name} in the last ${months} months.`);
+      if (!w.games.length) throw new SourceError(`No games by ${name} in the last ${months} months.`, 'empty');
       const f: Fetched = { site, username: name, months, ...w, at: Date.now() };
       setFetched(f);
       setClasses([w.counts[0][0]]);
@@ -90,7 +90,7 @@ export function GamesForm(props: {
       if (remember && !loadIdentity()) saveIdentity({ site, username: name });
       db.cachePut(cacheKey(site, name), f).catch(() => undefined);
     } catch (e) {
-      if (!ctl.signal.aborted) setNote(e instanceof Error ? e.message : 'Could not fetch the games.');
+      if (!ctl.signal.aborted) setNote(whyNotRead(e));
     }
     setProgress('');
     setBusy(false);

@@ -5,7 +5,7 @@ import type { Color } from '../lib/types';
 import { AddDialog, type AddPanel } from '../rep/AddDialog';
 import * as db from '../rep/db';
 import { DeckView } from '../rep/DeckView';
-import { backupJson, parseBackup } from '../rep/model/backup';
+import { backupJson, type Backup } from '../rep/model/backup';
 import { cardId, deckCounts, deckDrills, drillQueue, gradeCard, isNew, resetDeck, syncCards, todaySummary, withEdges, type Drill } from '../rep/model/cards';
 import { addPath, makeMain, newDeck, ownMoveIndex, removeEdge, signatureFen } from '../rep/model/deck';
 import { commitBuild, type GamesSite } from '../rep/model/fromGames';
@@ -358,7 +358,7 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
     download(`shadowbook-library-${today()}.json`, backupJson(await db.loadBackup()), 'application/json');
     changeBackupState({ lastAt: new Date().toISOString() });
   };
-  const restoreBackup = async (b: ReturnType<typeof parseBackup>) => {
+  const restoreBackup = async (b: Backup) => {
     await db.restore(b);
     setLib(await db.loadLibrary(today()));
     // The restored log replaces the old one: the Today estimate and the backup reminder count from it.

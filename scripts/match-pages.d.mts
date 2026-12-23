@@ -13,6 +13,8 @@ export interface MatchPage {
   /** The challenger's name as written in this language, when it differs from the international spelling. */
   challengerAlias?: string;
   heading: string;
+  /** How the match ended, above texts that are from before it. */
+  result?: string;
   intro: string[];
   /** The table of games. Left out of the pages that keep their texts from before the match. */
   games?: { heading: string; columns: string[] };

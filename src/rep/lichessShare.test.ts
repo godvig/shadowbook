@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { chapterIds, listStudies, sendDecks, type Chapter } from './lichessShare';
+import { chapterIds, completeConnect, LichessError, listStudies, sendDecks, whoami, whyNotSent, type Chapter } from './lichessShare';
 
 interface Call {
   method: string;
@@ -88,6 +88,61 @@ describe('sending decks to Lichess', () => {
     const gone = fakeLichess({ 'POST /api/study': () => new Response('', { status: 401 }) });
     await expect(sendDecks('tok', { kind: 'new', name: 'X1', visibility: 'private' }, decks, gone.f)).rejects.toThrow(/Connect again/);
     expect(localStorage.getItem('shadowbook.lichessStudyToken')).toBeNull();
+  });
+});
+
+describe('what goes wrong on the way to Lichess', () => {
+  const offline = (async () => {
+    throw new TypeError('Failed to fetch');
+  }) as unknown as typeof fetch;
+  const brokenOff = () => ({ ok: true, status: 200, text: () => Promise.reject(new TypeError('network error')), json: () => Promise.reject(new SyntaxError('Unexpected end of JSON input')) }) as unknown as Response;
+
+  it('says that Lichess did not answer, never in the browser’s words', async () => {
+    const said = "Lichess didn't answer. Check your connection and try again.";
+    await expect(whoami('tok', offline)).rejects.toThrow(said);
+    await expect(whoami('tok', (async () => brokenOff()) as unknown as typeof fetch)).rejects.toThrow(said);
+    await expect(chapterIds('tok', 'A1234567', (async () => brokenOff()) as unknown as typeof fetch)).rejects.toThrow(said);
+    expect(whyNotSent(new LichessError('Connect again.', 401))).toBe('Connect again.');
+    expect(whyNotSent(new TypeError("Cannot read properties of undefined (reading 'id')"))).toBe('Something went wrong. Try again in a minute.');
+  });
+
+  it('puts a refusal in words, whatever Lichess sends with it', async () => {
+    const answers = (body: string, status: number) => whoami('tok', (async () => new Response(body, { status })) as unknown as typeof fetch);
+    await expect(answers('{"error":{"name":["Too short","Required"]}}', 400)).rejects.toThrow(/^Lichess: Too short, Required$/);
+    await expect(answers('<html>Bad gateway</html>', 502)).rejects.toThrow(/^Lichess answered 502\. Try again in a minute\.$/);
+    await expect(answers('{}', 500)).rejects.toThrow(/^Lichess answered 500\. Try again in a minute\.$/);
+  });
+
+  it('stops when the connection goes, and names the opening that may have arrived', async () => {
+    let n = 0;
+    const { f, calls } = fakeLichess({
+      'GET /api/study/S1234567.pgn': () => new Response(''),
+      'POST /api/study/S1234567/import-pgn': () => {
+        if (n++) throw new TypeError('Failed to fetch');
+        return json({ chapters: [{ id: 'Chap0001' }] });
+      },
+    });
+    const three = [...decks, { ...decks[0], name: 'Third' }];
+    const r = await sendDecks('tok', { kind: 'existing', id: 'S1234567', name: 'S' }, three, f);
+    expect(r).toMatchObject({ sent: ['vs French Defense'], failed: [], unsure: 'Sicilian' });
+    expect(r.stopped).toBe("Lichess didn't answer. Sicilian may have arrived all the same, so look in the study before you send the rest.");
+    expect(calls).toHaveLength(3);
+  });
+
+  it('finishes the login in words too', async () => {
+    const pending = JSON.stringify({ verifier: 'v', state: 'library.x', decks: ['d1'] });
+    vi.stubGlobal('location', { search: '?code=c&state=library.x', origin: 'https://example.com' });
+    vi.stubGlobal('history', { replaceState: () => {} });
+    vi.stubGlobal('sessionStorage', { getItem: () => pending, removeItem: () => {} });
+    await expect(completeConnect(offline)).rejects.toThrow("You are not connected. Lichess didn't answer. Check your connection and try again.");
+    const ok = (async () => json({ access_token: 'new' })) as unknown as typeof fetch;
+    const { setItem } = localStorage;
+    localStorage.setItem = () => {
+      throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+    };
+    await expect(completeConnect(ok)).rejects.toThrow("You can't connect, because this browser blocks storage for the site. Allow it and try again.");
+    localStorage.setItem = setItem;
+    expect(await completeConnect(ok)).toEqual({ decks: ['d1'] });
   });
 });
 
