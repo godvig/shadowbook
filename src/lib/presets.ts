@@ -3,6 +3,7 @@ import { bookMoves, type PlayerBook } from './book';
 import { playUci, sansToUcis } from './chess';
 import { makeOpponent, type Opponent } from './opponent';
 import { pgnSans } from './pgn';
+import { SourceError } from './sources';
 import type { Color, Game, Result } from './types';
 
 /**
@@ -11,6 +12,8 @@ import type { Color, Game, Result } from './types';
  */
 export type PresetId = 'gukesh' | 'sindarov';
 export const PRESET_IDS: PresetId[] = ['gukesh', 'sindarov'];
+/** Short names, for the interface and for the opponent in a game of this match. */
+export const PRESET_NAMES: Record<PresetId, string> = { gukesh: 'Gukesh', sindarov: 'Sindarov' };
 
 /** Elite players' preparation runs deep, so their book does too (scouted players: BOOK_PLIES). */
 export const PRESET_BOOK_PLIES = 32;
@@ -56,8 +59,7 @@ export interface PresetInfo {
 
 /** Finished match games with moves, as Games of the preset player (the opponent is named by their short name). */
 export function matchGamesFor(id: PresetId, meta: PresetMeta, games: MatchGame[]): Game[] {
-  const short: Record<PresetId, string> = { gukesh: 'Gukesh', sindarov: 'Sindarov' };
-  const name = (p: PresetId | null) => (p === id ? meta.name : p ? short[p] : '?');
+  const name = (p: PresetId | null) => (p === id ? meta.name : p ? PRESET_NAMES[p] : '?');
   return games
     .filter((g) => g.status === 'finished' && g.pgn && (g.white === id || g.black === id))
     .map((g) => ({
@@ -89,7 +91,7 @@ function fetchPreset(id: PresetId): Promise<PresetFile> {
       .then((res) => (res.ok ? (res.json() as Promise<PresetFile>) : null))
       .catch(() => null)
       .then((file) => {
-        if (!file) throw new Error("The bot's games could not be loaded. Check your connection and try again.");
+        if (!file) throw new SourceError("The bot's games could not be loaded. Check your connection and try again.", 'network');
         return file;
       });
     p.catch(() => files.delete(id));

@@ -73,7 +73,8 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
   const [route, setRoute] = useState<LibraryRoute>(() => (isLibraryOAuthReturn() ? { page: 'share' } : parseRoute(location.hash)));
   /** Where the deck view opens, e.g. the position from "add a move" in the Report. */
   const [deckLine, setDeckLine] = useState<string[]>([]);
-  const [prepColor, setPrepColor] = useState<Color>(start?.prep ?? 'w');
+  /** Which side to train against the opponent. It lies in that page's own history entry, where Back and Forward find it. */
+  const [prepColor, setPrepColor] = useState<Color | undefined>(() => history.state?.prep);
   const [adding, setAdding] = useState<AddPanel | 'menu' | null>(null);
   /** A message for the shelf, e.g. what was just saved. */
   const [notice, setNotice] = useState('');
@@ -87,18 +88,24 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
   const handledStart = useRef(false);
 
   /** Moves to a page inside the Library; Back returns to the page before. */
-  const go = (r: LibraryRoute, line: string[] = []) => {
+  const go = (r: LibraryRoute, line: string[] = [], prep?: Color) => {
     setDeckLine(line);
+    setPrepColor(prep);
     setNotice('');
-    if (routeHash(r) !== location.hash) history.pushState(null, '', `/${routeHash(r)}`);
+    if (routeHash(r) !== location.hash) history.pushState({ prep }, '', `/${routeHash(r)}`);
     setRoute(r);
     window.scrollTo(0, 0);
+  };
+  const trainAgainst = (color: Color) => {
+    setSingle(null);
+    go({ page: 'prep' }, [], color);
   };
 
   useEffect(() => {
     const onPop = () => {
       if (!isLibraryHash(location.hash)) return;
       setDeckLine([]);
+      setPrepColor(history.state?.prep);
       // Back, forward or a link (such as "Settings" in the games form) leaves the add dialog behind.
       setAdding(null);
       setRoute(parseRoute(location.hash));
@@ -212,7 +219,7 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
     if (!lib || handledStart.current || !start) return;
     handledStart.current = true;
     history.replaceState(null, ''); // Done once, and not again when the page is reloaded.
-    if (start.prep) go({ page: 'prep' });
+    if (start.prep) trainAgainst(start.prep);
     if (start.drill) go({ page: 'drill' });
     if (start.add) go({ page: 'add' });
     if (start.build) setAdding('games');
@@ -263,7 +270,7 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
 
   // Computed once per prep session, so grading cards doesn't reshuffle it.
   const prepDrills = useMemo(() => {
-    if (route.page !== 'prep' || !opponent || !lib || !own) return [];
+    if (route.page !== 'prep' || !prepColor || !opponent || !lib || !own) return [];
     return prepQueue(meet(own, opponent.book, prepColor, opponent.bookPlies)).flatMap((m): Drill[] => {
       const id = cardId(prepColor, m.key, m.moves[0]);
       const card = cards.get(id);
@@ -608,7 +615,7 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
         onCancel={toShelf}
       />
     );
-  } else if (route.page === 'prep' && opponent) {
+  } else if (route.page === 'prep' && opponent && prepColor) {
     page = (
       <Train
         key={'prep' + prepColor}
@@ -657,10 +664,7 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
             hideWhenEmpty
             opponent={opponent}
             own={own}
-            onTrain={(c) => {
-              setPrepColor(c);
-              go({ page: 'prep' });
-            }}
+            onTrain={trainAgainst}
             onFill={(c, line) => {
               const d = deckFor(lib.decks, lib.edges, c, line) ?? createDeck(lib, c);
               go({ page: 'deck', id: d.id }, line);

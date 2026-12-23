@@ -1,10 +1,15 @@
+/** When what you pressed is gone: the focus goes to where the content starts. */
+export function focusContent(): void {
+  document.getElementById('main')?.focus({ preventScroll: true });
+}
+
 /**
  * For a view you go to: it opens at its top, with the focus where its content starts. Not for the first load or for Back
  * and Forward, where the browser finds the place you left.
  */
 export function openAtTop(): void {
   window.scrollTo(0, 0);
-  document.getElementById('main')?.focus({ preventScroll: true });
+  focusContent();
 }
 
 type Span = Pick<DOMRect, 'top' | 'bottom'>;

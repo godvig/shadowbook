@@ -49,6 +49,11 @@ describe('countUrl', () => {
     expect(sent({ ...visit, search: '?code=liu_SECRET&state=xyz&utm_source=telegram' }).get('q')).toBe('?utm_source=telegram');
   });
 
+  it('never sends what comes after # or ? in a path either, such as whose bot it is', () => {
+    expect(sent({ ...visit, path: '/#play/lichess/pawnstorm_ida' }).get('p')).toBe('shadowbook.godvig.com/');
+    expect(sent({ ...visit, path: '/report?who=pawnstorm_ida' }).get('p')).toBe('shadowbook.godvig.com/report');
+  });
+
   it('keeps non-Latin titles intact', () => {
     expect(sent({ ...visit, title: 'गुकेश बनाम सिंदारोव' }).get('t')).toBe('गुकेश बनाम सिंदारोव');
   });

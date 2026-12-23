@@ -42,6 +42,8 @@ Requires Node 20+. `npm run build` produces a static site in `dist/` that can be
   cost you the most (with what a strong human would have played), PGN export and one-click Lichess analysis. When a
   move in the opening cost you, one click saves the better one to your Library, as a new move to learn.
 - **Rematch from the critical moment** – replay from the move where their preparation ended.
+- **Every bot has an address** – such as `/#play/lichess/<name>`, so a report can be linked to. The game you are playing
+  outlives Back, Forward and a reload; after a reload, one against an uploaded file asks for the file again.
 - **Private by design** – sparring and the Library run in your browser. Games come straight from the public
   chess.com/Lichess APIs and are cached locally in IndexedDB. Neither contacts the match hub's server, even when you are
   logged in there. Visits are counted anonymously.
@@ -106,6 +108,8 @@ src/
     book.ts      Game[] → per-position move statistics for one player (transposition-aware)
     bot.ts       book move (weighted by frequency) → otherwise Maia3 sampled at the player's rating
     review.ts    debrief: Maia3's value head scores each of your moves at your rating
+    playRoute.ts addresses for sparring (#play/…), which the server and visit counting never see
+    savedGame.ts the game being played, kept in the tab
     storage.ts   IndexedDB cache of scouted players
     counter.ts   anonymous visit counting: what is sent, and when nothing is
   rep/           the Library: decks, PGN in and out, FSRS cards, decks built from your games (model/ is pure TypeScript)

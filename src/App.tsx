@@ -1,9 +1,12 @@
 import { lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Home } from './views/Home';
+import { OpenPlayer } from './views/OpenPlayer';
 import { Report } from './views/Report';
-import { Game, type GameSettings, type FinishedGame } from './views/Game';
+import { Game } from './views/Game';
 import { Debrief } from './views/Debrief';
 import type { Opponent } from './lib/opponent';
+import { countedPath, playHash, whoIs } from './lib/playRoute';
+import { about, dropGame, isAgainst, keptGame, newGame, opponentOf, playView, type PlayView } from './lib/savedGame';
 import { Logo } from './components/Logo';
 import { Privacy } from './views/Privacy';
 import type { LibraryStart } from './views/Library';
@@ -16,7 +19,7 @@ import { accountSlot } from './live/account';
 import { useAccount } from './live/useAccount';
 import { AccountMenu } from './components/AccountMenu';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { openAtTop } from './lib/scroll';
+import { focusContent, openAtTop } from './lib/scroll';
 import { reloadOnce } from './lib/reloadOnce';
 
 // The Library (and its opening names) loads only when opened, so Spar and Match do not carry it.
@@ -29,16 +32,26 @@ type View =
   | { name: 'match' }
   | { name: 'privacy' }
   | { name: 'library'; start?: LibraryStart; key?: number }
-  | { name: 'report' }
-  | { name: 'game'; settings: GameSettings; startUcis: string[]; key: number }
-  | { name: 'debrief'; settings: GameSettings; game: FinishedGame };
+  | PlayView;
+const isPlay = (v: View): v is PlayView => v.name === 'report' || v.name === 'game' || v.name === 'debrief';
 
 function viewFromLocation(): View {
   if (location.hash === '#privacy') return { name: 'privacy' };
+  const play = playView(location.hash, history.state);
+  if (play) return play;
   // What the Library was opened to do is still there after a reload (setView below, and lib/reloadOnce.ts).
   if (isLibraryHash(location.hash) || isLibraryOAuthReturn()) return { name: 'library', start: history.state?.start };
   if (isMatchPath(location.pathname) || location.hash === '#match' || reviewIdFrom(location.hash) !== null || isOAuthReturn()) return { name: 'match' };
   return { name: 'home' };
+}
+
+/** The match hub has its own address; everything else lives on the root. */
+function addressOf(v: View): string {
+  if (v.name === 'match') return MATCH_PATH;
+  if (v.name === 'privacy') return '/#privacy';
+  // The Library keeps its own address below #library (rep/route.ts) when it is already showing.
+  if (v.name === 'library') return v.start || v.key || !isLibraryHash(location.hash) ? '/#library' : `/${location.hash}`;
+  return v.name === 'home' ? '/' : `/${playHash({ who: about(v).who, page: v.name })}`;
 }
 
 export default function App() {
@@ -47,28 +60,45 @@ export default function App() {
   const [backFromLogin] = useState(() => isOAuthReturn() || isLibraryOAuthReturn());
   const account = useAccount(view.name === 'match');
   const { say } = account;
-  const forward = useRef(false);
-  /** Goes to a view. Back, Forward and the first load do not come this way. */
-  const setView = (v: View) => {
-    forward.current = true;
+  /** What to do about the scroll and the focus once the next view shows. */
+  const arrive = useRef<(() => void) | null>(null);
+  /**
+   * Goes to a view: one step on in the browser's history, or in the place of the view that is showing. Back, Forward and
+   * the first load do not come this way.
+   */
+  const setView = (v: View, { replace = false } = {}) => {
+    arrive.current = openAtTop;
     setViewRaw(v);
-    // The match hub has its own address; everything else lives on the root, privacy as #privacy.
-    const onMatch = isMatchPath(location.pathname);
-    if (v.name === 'match') {
-      if (!onMatch) history.pushState(null, '', MATCH_PATH);
-      else if (reviewIdFrom(location.hash) !== null) {
-        // From a game's review to the hub, which follows the address.
-        history.pushState(null, '', `${location.pathname}${location.search}`);
-        window.dispatchEvent(new PopStateEvent('popstate'));
-      }
-    } else {
-      // The Library keeps its own address below #library (rep/route.ts) when it is already showing.
-      const target = v.name === 'privacy' ? '/#privacy' : v.name === 'library' ? (v.start || v.key || !isLibraryHash(location.hash) ? '/#library' : `/${location.hash}`) : '/';
-      const state = v.name === 'library' && v.start ? { start: v.start } : null;
-      if (onMatch) history.pushState(state, '', target);
-      else if (`${location.pathname}${location.hash}` !== target) history.replaceState(state, '', target);
+    if (v.name === 'match' && isMatchPath(location.pathname)) {
+      if (reviewIdFrom(location.hash) === null) return;
+      // From a game's review to the hub, which follows the address.
+      history.pushState(null, '', `${location.pathname}${location.search}`);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      return;
     }
+    const address = addressOf(v);
+    // `from` is the view that Back leads to. It stays true, because a start page or a report never becomes another view.
+    const from = replace ? history.state?.from : view.name;
+    const state = { from, start: v.name === 'library' ? v.start : undefined, finished: v.name === 'debrief' ? v.game : undefined, player: isPlay(v) ? about(v).player : undefined };
+    if (replace) history.replaceState(state, '', address);
+    else if (`${location.pathname}${location.hash}` !== address) history.pushState(state, '', address);
   };
+  /** Leaves for the view this one was opened from: a step back when Back leads there, so that Forward still works, else a step on. */
+  const leaveTo = (v: View, isBack = history.state?.from === v.name) => {
+    if (!isBack) return setView(v);
+    arrive.current = focusContent;
+    history.back();
+  };
+  const onScreen = useRef(view.name);
+  useLayoutEffect(() => {
+    onScreen.current = view.name;
+  }, [view.name]);
+  /** For what a view has to wait for, such as a player's games: if you have gone on when it comes, it does not take you back. */
+  const whileHere =
+    <A extends unknown[]>(go: (...args: A) => void) =>
+    (...args: A) => {
+      if (onScreen.current === view.name) go(...args);
+    };
 
   useEffect(() => {
     // Old links (and the OAuth return) used /#match: move them to the real address.
@@ -83,10 +113,31 @@ export default function App() {
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
-  useLayoutEffect(() => {
-    if (forward.current) openAtTop();
-    forward.current = false;
+
+  // Whose bot it is. Uploaded files are kept beside it: unlike a player with an address, they cannot be read again.
+  const [opponent, setOpponent] = useState<Opponent | null>(null);
+  const [files, setFiles] = useState<Opponent[]>([]);
+  const against = isPlay(view) ? about(view) : null;
+  const shown = isPlay(view) ? opponentOf(view, opponent ? [opponent, ...files] : files) : null;
+  if (shown && shown !== opponent) setOpponent(shown);
+  const meet = (o: Opponent) => {
+    setOpponent(o);
+    if (o.site === 'pgn') setFiles((all) => [o, ...all.filter((f) => f.username !== o.username)]);
+  };
+  const scouted = whileHere((o: Opponent) => {
+    meet(o);
+    setView({ name: 'report', who: whoIs(o), player: o.username });
+  });
+  const openLibrary = whileHere((start: LibraryStart) => setView({ name: 'library', start, key: Date.now() }));
+
+  useEffect(() => {
+    // The address of a game that is gone shows the report, and then says so.
+    if (isPlay(view) && `${location.pathname}${location.hash}` !== addressOf(view)) history.replaceState(history.state, '', addressOf(view));
   }, [view]);
+  useLayoutEffect(() => {
+    arrive.current?.();
+    arrive.current = null;
+  }, [view, shown]);
   // A message about the account belongs to the view it was shown in.
   useLayoutEffect(() => () => say(null), [view.name, say]);
 
@@ -95,6 +146,7 @@ export default function App() {
     document.body.dataset.view = view.name;
     // A translated match page declares its own language; every other view is in English.
     document.documentElement.lang = view.name === 'match' ? (matchLang(location.pathname) ?? 'en') : 'en';
+    // The title is sent when the view is counted, so it never names the player.
     document.title =
       view.name === 'match'
         ? MATCH_PAGES[matchLang(location.pathname) ?? 'en'].title
@@ -105,12 +157,8 @@ export default function App() {
           : 'Shadowbook – spar against the openings of a real player';
     // Count the view anonymously (lib/counter.ts). Match pages keep their own address; the other views are named.
     // Coming back from the Lichess login is not a visit from lichess.org, so that referrer is left out.
-    countView(view.name === 'match' ? location.pathname : view.name === 'home' ? '/' : `/${view.name}`, { referrer: !backFromLogin });
+    countView(countedPath(view.name, location.pathname), { referrer: !backFromLogin });
   }, [view.name, backFromLogin]);
-  const [opponent, setOpponent] = useState<Opponent | null>(null);
-
-  const start = (settings: GameSettings, startUcis: string[] = []) =>
-    setView({ name: 'game', settings, startUcis, key: Date.now() });
 
   const spar = view.name !== 'match' && view.name !== 'library';
   // On a translated match page, point to the description in that language (it sits below the English app).
@@ -173,7 +221,7 @@ export default function App() {
             <Library opponent={opponent} start={view.start} />
           </ErrorBoundary>
         )}
-        {view.name === 'privacy' && <Privacy onBack={() => setView({ name: 'match' })} />}
+        {view.name === 'privacy' && <Privacy onBack={() => leaveTo({ name: 'home' }, !!history.state?.from)} />}
         {view.name === 'match' && noteLang && (
           <p className="lang-note" lang={noteLang}>
             <a href="#seo-h">{MATCH_PAGES[noteLang].note}</a>
@@ -184,55 +232,62 @@ export default function App() {
             <Match
               account={account}
               onPrivacy={() => setView({ name: 'privacy' })}
-              onScouted={(o) => {
-                setOpponent(o);
-                setView({ name: 'report' });
-              }}
-              onSpar={(o, settings, startUcis) => {
-                setOpponent(o);
-                start(settings, startUcis);
-              }}
-              onLibrary={(st) => setView({ name: 'library', start: st, key: Date.now() })}
+              onScouted={scouted}
+              onSpar={whileHere((o, settings, startUcis) => {
+                meet(o);
+                setView({ name: 'game', game: newGame(o, settings, startUcis) });
+              })}
+              onLibrary={openLibrary}
             />
           </ErrorBoundary>
         )}
-        {view.name === 'home' && (
-          <Home
-            onLibrary={(st) => setView({ name: 'library', start: st, key: Date.now() })}
-            onScouted={(o) => {
-              setOpponent(o);
-              setView({ name: 'report' });
+        {view.name === 'home' && <Home onLibrary={openLibrary} onScouted={scouted} />}
+        {against && !shown && (
+          <OpenPlayer
+            key={against.who}
+            who={against.who}
+            wanted={against.player ?? keptGame(against.who)?.player}
+            inGame={view.name !== 'report'}
+            onOpened={(o, asked) => {
+              if (asked) arrive.current = openAtTop;
+              meet(o);
+              // A file may have another player than the one the page was about. From here on it is about the one it has.
+              if (o.site === 'pgn' && (view.name === 'report' || !isAgainst(against, o))) setView({ name: 'report', who: whoIs(o), player: o.username }, { replace: true });
             }}
+            onHome={() => leaveTo({ name: 'home' })}
           />
         )}
-        {view.name === 'report' && opponent && (
+        {view.name === 'report' && shown && (
           <Report
-            opponent={opponent}
+            key={`${shown.site}/${shown.username}`}
+            opponent={shown}
             onChange={setOpponent}
-            onStart={(s) => start(s)}
-            onBack={() => setView({ name: 'home' })}
-            onLibrary={(st) => setView({ name: 'library', start: st, key: Date.now() })}
+            onStart={(settings) => setView({ name: 'game', game: newGame(shown, settings) })}
+            onContinue={(game) => setView({ name: 'game', game })}
+            onBack={() => leaveTo({ name: 'home' })}
+            onLibrary={openLibrary}
           />
         )}
-        {view.name === 'game' && opponent && (
+        {view.name === 'game' && shown && (
           <Game
-            key={view.key}
-            opponent={opponent}
-            settings={view.settings}
-            startUcis={view.startUcis}
-            onFinish={(game) => setView({ name: 'debrief', settings: view.settings, game })}
-            onBack={() => setView({ name: 'report' })}
+            opponent={shown}
+            game={view.game}
+            onFinish={(end) => {
+              dropGame();
+              setView({ name: 'debrief', game: { ...view.game, ...end } }, { replace: true });
+            }}
+            onBack={() => leaveTo({ name: 'report', ...about(view) })}
           />
         )}
-        {view.name === 'debrief' && opponent && (
+        {view.name === 'debrief' && shown && (
           <Debrief
-            opponent={opponent}
-            settings={view.settings}
+            opponent={shown}
+            settings={view.game.settings}
             game={view.game}
-            onRematch={(ucis) => start(view.settings, ucis)}
+            onRematch={(ucis) => setView({ name: 'game', game: newGame(shown, view.game.settings, ucis) }, { replace: true })}
             onNewOpponent={() => setView({ name: 'home' })}
-            onReport={() => setView({ name: 'report' })}
-            onLibrary={(st) => setView({ name: 'library', start: st, key: Date.now() })}
+            onReport={() => leaveTo({ name: 'report', ...about(view) })}
+            onLibrary={openLibrary}
           />
         )}
         <footer className="footer">

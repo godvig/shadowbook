@@ -5,6 +5,7 @@ import { chooseMove, type BotMove } from '../lib/bot';
 import { playUci } from '../lib/chess';
 import { onMaiaProgress } from '../lib/maia';
 import type { Opponent } from '../lib/opponent';
+import { keepGame, type SavedGame } from '../lib/savedGame';
 import type { Color, Result } from '../lib/types';
 
 export interface GameSettings {
@@ -37,21 +38,21 @@ function outcome(chess: Chess): { result: Result; reason: string } | null {
 
 export function Game({
   opponent,
-  settings,
-  startUcis,
+  game,
   onFinish,
   onBack,
 }: {
   opponent: Opponent;
-  settings: GameSettings;
-  startUcis: string[];
+  /** A new game, or one to go on with. */
+  game: SavedGame;
   onFinish: (g: FinishedGame) => void;
   onBack: () => void;
 }) {
+  const { settings, startUcis } = game;
   const bot = other(settings.you);
-  const [ucis, setUcis] = useState<string[]>(startUcis);
-  const [sources, setSources] = useState<PlySource[]>(() => startUcis.map(() => 'start'));
-  const [books, setBooks] = useState<(BotMove | null)[]>(() => startUcis.map(() => null));
+  const [ucis, setUcis] = useState(game.ucis);
+  const [sources, setSources] = useState(game.sources);
+  const [books, setBooks] = useState(game.books);
   const [thinking, setThinking] = useState(false);
   const [maiaPct, setMaiaPct] = useState<number | null>(null);
   const [error, setError] = useState('');
@@ -72,6 +73,7 @@ export function Game({
     return ucis.map((u) => playUci(c, u).san);
   }, [ucis]);
 
+  useEffect(() => keepGame({ ...game, ucis, sources, books }), [game, ucis, sources, books]);
   useEffect(() => onMaiaProgress((p) => setMaiaPct(p < 1 ? p : null)), []);
 
   // The bot moves whenever it is its turn.

@@ -36,6 +36,7 @@ export function Privacy({ onBack }: { onBack: () => void }) {
       <ul>
         <li>When you scout a player, your browser downloads their public games straight from chess.com or Lichess. Shadowbook's servers are not involved.</li>
         <li>Scouted players are cached in your browser (IndexedDB) for a few hours. Nothing is sent to us.</li>
+        <li>The game you are playing is kept in this tab (sessionStorage), so that a reload does not lose it, and is gone when you close the tab.</li>
       </ul>
 
       <h2>Match hub (Log in with Lichess)</h2>
@@ -92,6 +93,10 @@ export function Privacy({ onBack }: { onBack: () => void }) {
           address (never what comes after <code>?</code> or <code>#</code>), the page title, the site that linked you here, your screen width and, if the
           link had one, a campaign tag. Two events are counted too, each as a bare total: a click on the "buy me a coffee" link in the footer, and
           a part of the site that did not load. Neither the error nor the page it happened on is sent.
+        </li>
+        <li>
+          <strong>Whose bot you spar is not counted:</strong> the player's name comes after <code>#</code> in the address, so a report is only counted as
+          /report, a game as /game and a debrief as /debrief.
         </li>
         <li>
           <strong>Who counts:</strong> <a href="https://www.goatcounter.com/help/gdpr">GoatCounter</a>. It keeps totals (such as "40 visits from

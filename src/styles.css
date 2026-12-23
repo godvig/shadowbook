@@ -55,6 +55,8 @@ h1 { font-size: var(--text-h1); margin: 0 0 6px; }
 h2 { font-size: var(--text-h2); margin: 0 0 10px; }
 h3, .h3 { font-size: var(--text-h3); margin: 0 0 8px; }
 p { margin: 0 0 10px; }
+/* A long username breaks instead of widening the page. */
+:is(.report, .split, .open-player) :is(h1, h2), .player .name, .hero .btn { overflow-wrap: anywhere; }
 a { color: var(--gold); }
 a:hover { color: var(--gold-hover); }
 .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13.5px; }
@@ -71,7 +73,7 @@ a:hover { color: var(--gold-hover); }
 .topbar a.gh:hover { color: var(--text); }
 .page { max-width: 1160px; margin: 0 auto; padding: var(--space-7) var(--space-6) var(--space-9); }
 .row { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; }
-.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--space-5); }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: var(--space-5); }
 .split { display: flex; flex-wrap: wrap; gap: var(--space-6); align-items: flex-start; }
 .split > .main { flex: 999 1 520px; min-width: 0; }
 .split > .side { flex: 1 1 320px; min-width: 280px; }
@@ -289,6 +291,7 @@ body[data-review] .seo-content, body[data-review] .lang-note { display: none; }
 .mb-3 { margin-bottom: var(--space-3); }
 .mb-4 { margin-bottom: var(--space-4); }
 .grow { flex: 1; }
+.wide { width: 100%; }
 .line-text { flex: 1; min-width: 220px; }
 .regular { font-weight: 400; }
 .text-coral { color: var(--coral-text); }

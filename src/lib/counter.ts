@@ -17,7 +17,7 @@ const CAMPAIGN_PARAMS = ['utm_source', 'utm_medium', 'utm_campaign', 'ref'];
 
 export interface Visit {
   host: string;
-  /** Path of the view, starting with "/". */
+  /** Path of the view, starting with "/". What comes after "?" or "#" is cut off. */
   path: string;
   title: string;
   /** Empty when there is none or when it is this site itself. */
@@ -70,7 +70,7 @@ export function outsideReferrer(referrer: string, host: string): string {
 
 /** The request that counts one page view. `rnd` only stops browsers and proxies from caching it. */
 export function countUrl(v: Visit, rnd: string): string {
-  const params = new URLSearchParams({ p: `${v.host}${v.path}`, t: v.title });
+  const params = new URLSearchParams({ p: `${v.host}${v.path.replace(/[?#].*/, '')}`, t: v.title });
   if (v.referrer) params.set('r', v.referrer);
   const campaign = campaignQuery(v.search);
   if (campaign) params.set('q', campaign);
