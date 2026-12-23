@@ -84,6 +84,12 @@ describe('match pages', () => {
         expect(page.how).toHaveLength(5);
         expect(page.description.length).toBeLessThanOrEqual(230);
       });
+
+      it(`${page.lang}: starts with how the match ended, right under the heading`, () => {
+        const first = renderPage(page).match(/<\/h1>\s*<p>(.*?)<\/p>/)![1];
+        for (const n of ['7½–5½', '10', '2026']) expect(first).toContain(n);
+        expect(first).toContain(page.lang === 'uz' ? 'Sindorov' : 'सिंदारोव');
+      });
     }
 
     it(`${page.lang}: is in the sitemap and in the build`, () => {
