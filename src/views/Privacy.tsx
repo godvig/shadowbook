@@ -1,4 +1,4 @@
-// Privacy notice for Shadowbook and Shadowbook Live. Plain language; it describes what the code actually does.
+// Privacy notice for Shadowbook and its match hub. Plain language; it describes what the code actually does.
 
 export function Privacy({ onBack }: { onBack: () => void }) {
   return (
@@ -7,12 +7,13 @@ export function Privacy({ onBack }: { onBack: () => void }) {
         ← Back
       </button>
       <h1>Privacy</h1>
-      <p className="muted">Last updated 22 December 2026</p>
+      <p className="muted">Last updated 23 December 2026</p>
 
       <h2>The short version</h2>
       <p>
-        Shadowbook stores as little as it can. The sparring tool keeps everything in your own browser. The match hub stores your Lichess username and
-        what you post or predict, so the leaderboard and the chat work. You can download or delete all of it yourself, at any time, from the Match tab.
+        Shadowbook stores as little as it can. The sparring tool keeps everything in your own browser. The match hub stores the Lichess
+        username of those who logged in and what they posted or predicted during the match. You can download or delete all of yours yourself, at any
+        time, from the account menu at the top right.
       </p>
       <p>
         The Library is stored only in this browser, and nothing from it is sent anywhere. A visit to it is counted as /library, never with an opening
@@ -39,10 +40,14 @@ export function Privacy({ onBack }: { onBack: () => void }) {
       </ul>
 
       <h2>Match hub (Log in with Lichess)</h2>
+      <p>
+        The World Championship match ended on 10 December 2026. The hub is an archive now and takes no more predictions, messages or reactions. The
+        login is still there for those who took part, to download or delete what they left, and for reporting a message.
+      </p>
       <ul>
         <li>
-          <strong>What we store:</strong> your Lichess id and username, your predictions, your chat messages, your reactions and any reports you make, each
-          with a timestamp. Nothing else: no e-mail address, no password, no rating.
+          <strong>What we store:</strong> if you have logged in, your Lichess id and username, and what you left during the match: predictions, chat
+          messages, reactions and reports, each with a timestamp. Nothing else: no e-mail address, no password, no rating.
         </li>
         <li>
           <strong>Your Lichess login:</strong> Lichess gives your browser a token that only proves who you are. The token and your Lichess name are kept
@@ -58,8 +63,8 @@ export function Privacy({ onBack }: { onBack: () => void }) {
           not shown to others, only the totals.
         </li>
         <li>
-          <strong>Why:</strong> to run the features you choose to use (legitimate interest, GDPR article 6(1)(f)). Moderation: three reports from different
-          players hide a message, and an admin can hide messages or block accounts that break the rules.
+          <strong>Why:</strong> to keep the chat and the leaderboard of the match readable (legitimate interest, GDPR article 6(1)(f)). Moderation: three
+          reports from different players hide a message, and an admin can hide messages or block accounts that break the rules.
         </li>
         <li>
           <strong>How long:</strong> until you delete your account, or until it has not been used for three months, whichever comes first. Every visit
@@ -77,7 +82,7 @@ export function Privacy({ onBack }: { onBack: () => void }) {
         </li>
         <li>
           <strong>Stockfish in your browser:</strong> where Lichess has no evaluation, the review page runs the Stockfish engine on your own device (about
-          2 MB, downloaded from this site). On the live board it only starts when you press "Analyse in this browser". Nothing is sent anywhere.
+          2 MB, downloaded from this site). On the match hub's board it only starts when you press "Analyse in this browser". Nothing is sent anywhere.
         </li>
         <li>
           <strong>Turning it off:</strong> the Engine switch beside the board stops both. Your choice, and whether you want the best-move arrow, are kept
@@ -107,10 +112,10 @@ export function Privacy({ onBack }: { onBack: () => void }) {
       <h2>Your rights</h2>
       <ul>
         <li>
-          <strong>Download your data:</strong> Match tab → "Download my data" gives you everything we store about you as a JSON file.
+          <strong>Download your data:</strong> the account menu at the top right → "Download my data" gives you everything we store about you as a JSON file.
         </li>
         <li>
-          <strong>Delete your account:</strong> Match tab → "Delete my account" removes your profile, predictions, messages, reactions and reports
+          <strong>Delete your account:</strong> the account menu at the top right → "Delete my account" removes your profile, predictions, messages, reactions and reports
           immediately and for good.
         </li>
         <li>You can also ask for correction or object to processing via the contact above, and complain to your data protection authority (in Sweden, IMY).</li>
@@ -120,7 +125,7 @@ export function Privacy({ onBack }: { onBack: () => void }) {
       <ul>
         <li>
           <strong>GitHub Pages</strong> hosts the site. <strong>Supabase</strong> hosts the match hub database. <strong>Lichess</strong> handles login and
-          provides the live games. The typefaces are served from this site, so loading a page does not contact Google.{' '}
+          provided the games of the match. The typefaces are served from this site, so loading a page does not contact Google.{' '}
           <strong>GoatCounter</strong> counts visits, as described above.
         </li>
         <li>No ads, no cookies of our own, no advertising or cross-site trackers.</li>

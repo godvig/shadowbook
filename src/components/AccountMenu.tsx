@@ -6,7 +6,8 @@ import type { Me } from '../live/types';
 
 export function AccountMenu({ me, account, onPrivacy }: { me: Me; account: Account; onPrivacy: () => void }) {
   const [open, setOpen] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  /** Whether the question about deleting is up. False only after "Cancel". */
+  const [confirmDelete, setConfirmDelete] = useState<boolean | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
 
@@ -28,7 +29,7 @@ export function AccountMenu({ me, account, onPrivacy }: { me: Me; account: Accou
     };
   }, [open]);
   useEffect(() => {
-    if (!open) setConfirmDelete(false);
+    if (!open) setConfirmDelete(null);
   }, [open]);
   // Logged out: the button that had the focus goes away, and the focus goes to the content.
   useLayoutEffect(() => {
@@ -41,6 +42,7 @@ export function AccountMenu({ me, account, onPrivacy }: { me: Me; account: Accou
   // Closes the menu, then runs the action; a failure is shown above the page.
   const pick = (fn: () => Promise<unknown>) => async () => {
     setOpen(false);
+    toggle.current?.focus();
     account.say(null);
     try {
       await fn();
@@ -58,7 +60,7 @@ export function AccountMenu({ me, account, onPrivacy }: { me: Me; account: Accou
   };
   return (
     <div className="acct" ref={root}>
-      <button ref={toggle} className="btn small acct-toggle" aria-haspopup="true" aria-expanded={open} aria-controls="acct-menu" onClick={() => setOpen((o) => !o)}>
+      <button ref={toggle} className="btn small acct-toggle" aria-expanded={open} aria-controls="acct-menu" onClick={() => setOpen((o) => !o)}>
         <span className="acct-name">{me.username}</span>
         {me.admin && <span className="acct-chip">admin</span>}
         <span aria-hidden="true" className="acct-caret">▾</span>
@@ -76,10 +78,14 @@ export function AccountMenu({ me, account, onPrivacy }: { me: Me; account: Accou
               <button className="danger" onClick={pick(account.deleteAccount)}>
                 Yes, delete
               </button>
-              <button onClick={() => setConfirmDelete(false)}>Cancel</button>
+              <button autoFocus onClick={() => setConfirmDelete(false)}>
+                Cancel
+              </button>
             </div>
           ) : (
-            <button onClick={() => setConfirmDelete(true)}>Delete my account</button>
+            <button autoFocus={confirmDelete === false} onClick={() => setConfirmDelete(true)}>
+              Delete my account
+            </button>
           )}
           <button className="acct-out" onClick={pick(account.logOut)}>
             Log out

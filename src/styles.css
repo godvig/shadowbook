@@ -223,10 +223,10 @@ cg-board square.check { background: radial-gradient(ellipse at center, rgba(255,
 /* Phones: the tabs take their own row, and the GitHub link moves to the footer so the first row does not wrap. */
 @media (max-width: 560px) { .topbar { flex-wrap: wrap; row-gap: 4px; } .tabs { margin-left: 0; order: 3; width: 100%; } .topbar a.gh { display: none; } }
 
-/* The Lichess account in the top bar: the login on the match hub, the menu on every tab once logged in. */
-.topbar-account { display: inline-flex; }
-.acct { position: relative; }
-.acct-toggle { max-width: 220px; }
+/* The Lichess account in the top bar, on every tab once logged in. A long name is cut before it pushes anything aside. */
+.topbar-account { display: flex; min-width: 0; max-width: 100%; }
+.acct { position: relative; min-width: 0; }
+.acct-toggle { max-width: min(220px, 100%); }
 .acct-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .acct-caret { color: var(--muted); font-size: 12px; }
 .acct-chip { font: 600 11px ui-monospace, monospace; text-transform: uppercase; background: var(--coral); color: var(--gold-ink); border-radius: var(--radius-pill); padding: 2px 6px; }
@@ -237,12 +237,15 @@ cg-board square.check { background: radial-gradient(ellipse at center, rgba(255,
 .acct-menu button:hover, .acct-menu button:focus-visible { background: var(--panel-2); }
 .acct-menu .acct-out { border-top: 1px solid var(--line); border-radius: 0 0 var(--radius-control) var(--radius-control); margin-top: 4px; }
 .acct-menu .danger { color: var(--coral-text); }
-/* Phones: keep the account on the first row, top right; the beta tag makes room when it shows. */
-@media (max-width: 560px) {
-  .topbar:has(.topbar-account) .tag { display: none; }
-  .acct-login, .acct-toggle { padding: 0 10px; font-size: 13px; }
-  .acct-toggle { max-width: 150px; }
+/* Narrow screens: the account ends the first row and the tabs take the second, also where the bar would else be one row. */
+@media (max-width: 720px) {
+  .topbar:has(.topbar-account) { display: grid; grid-template-columns: auto minmax(0, 1fr); row-gap: 4px; }
+  .topbar:has(.topbar-account) :is(.tag, .spacer, .gh) { display: none; }
+  .topbar:has(.topbar-account) .tabs { grid-column: 1 / -1; order: 3; margin-left: 0; }
+  .topbar-account { justify-self: end; }
+  .acct-toggle { padding: 0 10px; font-size: 13px; }
 }
+@media (pointer: coarse) { .acct-menu button { min-height: 44px; } }
 .acct-confirm { display: flex; flex-direction: column; background: rgba(255, 155, 122, 0.08); border-radius: var(--radius-control); }
 
 /* Privacy page */

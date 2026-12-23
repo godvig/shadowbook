@@ -128,8 +128,8 @@
 .add-choice.first { border-color: var(--gold); }
 .add-dialog .rep-pgn { width: 100%; }
 @media (max-width: 639px) { .add-dialog { width: 100vw; max-width: 100vw; height: 100vh; max-height: 100vh; margin: 0; border-radius: 0; } }
-/* The page footer describes Spar, so the Library leaves it out. */
-body[data-view="library"] .footer { display: none; }
+/* The footer begins with how Spar works, which the Library leaves out. */
+body[data-view="library"] .about-spar { display: none; }
 .starters .shelf-head h2 { font-size: var(--text-h2); }
 .rep-games-line { font-weight: 600; color: var(--text-2); }
 /* Each other line starts on its own row with ↳; wrapped moves stay indented under it. */

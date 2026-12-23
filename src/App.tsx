@@ -235,12 +235,25 @@ export default function App() {
           />
         )}
         <footer className="footer">
-          Openings come from the player’s public games. After that the bot is{' '}
-          <a href="https://github.com/CSSLab/maia3">Maia3</a>, a neural network trained to play like humans of a given rating. Everything runs in your
-          browser. Free and open source (AGPL-3.0), <a href="https://github.com/godvig/shadowbook">on GitHub</a>. Built by{' '}
+          <span className="about-spar">
+            Openings come from the player’s public games. After that the bot is{' '}
+            <a href="https://github.com/CSSLab/maia3">Maia3</a>, a neural network trained to play like humans of a given rating.{' '}
+          </span>
+          Everything runs in your browser. Free and open source (AGPL-3.0), <a href="https://github.com/godvig/shadowbook">on GitHub</a>. Built by{' '}
           <a href="https://adamenglund.eu/">Adam Englund</a>. If it helps your chess, you can{' '}
           <a href="https://ko-fi.com/godvig?ref=shadowbook" onClick={() => countEvent('ko-fi', 'Support link')}>
             buy me a coffee
+          </a>
+          .{' '}
+          <a
+            href="/#privacy"
+            onClick={(e) => {
+              if (e.ctrlKey || e.metaKey || e.shiftKey) return; // Opens in a tab or window of its own.
+              e.preventDefault();
+              setView({ name: 'privacy' });
+            }}
+          >
+            Privacy
           </a>
           .
         </footer>
