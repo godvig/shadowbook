@@ -55,7 +55,9 @@ export function Game({
   const [books, setBooks] = useState(game.books);
   const [thinking, setThinking] = useState(false);
   const [maiaPct, setMaiaPct] = useState<number | null>(null);
-  const [error, setError] = useState('');
+  const [failed, setFailed] = useState(false);
+  // Counts the tries at one move: each one asks the bot again.
+  const [attempt, setAttempt] = useState(1);
   const [flipped, setFlipped] = useState(false);
   const token = useRef(0);
 
@@ -81,7 +83,7 @@ export function Game({
     if (over || chess.turn() !== bot) return;
     const my = ++token.current;
     setThinking(true);
-    setError('');
+    setFailed(false);
     const started = performance.now();
     chooseMove({ fen, history: ucis, color: bot, book: opponent.book, useBook: settings.useBook, elo: settings.elo, opponentElo: settings.yourElo })
       .then(async (move) => {
@@ -92,14 +94,14 @@ export function Game({
         setSources((s) => [...s, move.source]);
         setBooks((b) => [...b, move]);
       })
-      .catch((e) => {
-        if (token.current === my) setError(`The bot could not move: ${e instanceof Error ? e.message : e}`);
+      .catch(() => {
+        if (token.current === my) setFailed(true);
       })
       .finally(() => {
         if (token.current === my) setThinking(false);
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fen]);
+  }, [fen, attempt]);
 
   function userMove(uci: string) {
     if (chess.turn() !== settings.you || over) return;
@@ -116,6 +118,7 @@ export function Game({
   function takeBack() {
     token.current++;
     setThinking(false);
+    setFailed(false);
     // Undo your last move, plus the bot's reply if it already came.
     const lastWasYou = sources[sources.length - 1] === 'you';
     const n = Math.max(startUcis.length, ucis.length - (lastWasYou ? 1 : 2));
@@ -132,6 +135,7 @@ export function Game({
 
   const status = (() => {
     if (over) return `Game over – ${over.reason}.`;
+    if (failed) return 'Could not move.';
     if (thinking && maiaPct !== null) return `Loading the human-like engine… ${Math.round(maiaPct * 100)}%`;
     if (thinking) return exitPly >= 0 || !settings.useBook ? `Thinking like a ${settings.elo}…` : 'Choosing from their games…';
     if (lastBot?.source === 'book') return `Played ${sanList[books.lastIndexOf(lastBot)]} in ${lastBot.n} of ${lastBot.total} games here.`;
@@ -175,6 +179,16 @@ export function Game({
       </div>
 
       <aside className="side">
+        {failed && (
+          <div className="notice error mb-4" role="alert">
+            The bot's engine did not load. Check your connection.
+            <div className="row mt-2">
+              <button className="btn small" onClick={() => setAttempt(attempt + 1)}>
+                Try again
+              </button>
+            </div>
+          </div>
+        )}
         <div className="card">
           <p className="eyebrow">Where are we?</p>
           <ol className="phases">
@@ -221,12 +235,6 @@ export function Game({
             <span className="text-coral">coral</span> = first move outside them
           </p>
         </div>
-
-        {error && (
-          <p className="notice error" role="alert">
-            {error}
-          </p>
-        )}
 
         <div className="row mt-4">
           {over ? (

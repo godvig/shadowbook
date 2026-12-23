@@ -112,11 +112,23 @@ const goOnMeanwhile = async (page) => {
 /** Presses a button while the page is scrolled to its end, as with a button at the bottom of a phone's screen. */
 const demoFromBelow = async (page) => {
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await page.getByRole('button', { name: 'Try the demo player' }).evaluate((button) => button.click());
+  await page.getByRole('button', { name: 'BishopBjörn, a made-up 1540' }).evaluate((button) => button.click());
 };
 const addToBook = async (page) => {
   await page.getByRole('button', { name: 'Next move' }).click();
   await page.locator('.row', { hasText: 'Add to my book' }).getByRole('button', { name: 'as White' }).click();
+};
+/** A game with the bot's own moves only, where the engine is needed at once. The connection is down until "Try again". */
+const tryAgain = async (page) => {
+  const file = /\/assets\/ort-wasm-[^/]+\.wasm$/;
+  await page.route(file, (route) => route.abort());
+  await page.getByLabel('Play their openings from their games').uncheck();
+  await page.getByRole('button', { name: 'Start sparring' }).click();
+  await move(page, 'e2', 'e4');
+  await page.getByText("The bot's engine did not load. Check your connection.").waitFor();
+  await page.unroute(file);
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await page.getByText('Your move', { exact: true }).waitFor({ timeout: 60_000 });
 };
 const cases = [
   ...Object.entries(BROWSERS).flatMap(([browser, setup]) => PAGES_TO_OPEN.map(([address, shows]) => ({ name: `${address} ${browser}`, address, shows, setup }))),
@@ -135,6 +147,7 @@ const cases = [
   { name: `${REVIEW} when its file is gone`, address: REVIEW, data, gone: /\/assets\/GameReview-[^/]+\.js$/, shows: '← Match hub' },
   // The page loads again by itself, and still knows what it was asked to add.
   { name: 'Add to my book when the page has to load again', address: REVIEW, data, act: addToBook, gone: /\/assets\/Library-[^/]+\.js$/, times: 1, shows: 'Add to my book' },
+  { name: 'The bot moves when its engine is tried again', address: '/#play/demo', act: tryAgain, shows: 'Your move' },
 ];
 
 // 'mpa': a page that was not built is a 404, as on GitHub Pages, instead of the start page.

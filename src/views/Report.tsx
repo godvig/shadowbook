@@ -9,6 +9,8 @@ import { clampElo, MAIA_ELO_MAX, MAIA_ELO_MIN } from '../lib/maia';
 import { ratingFor, withTimeClasses, type Opponent } from '../lib/opponent';
 import { gameAgainst, moveToContinue, type SavedGame } from '../lib/savedGame';
 import type { Color, TimeClass } from '../lib/types';
+import { loadYourElo, saveYourElo } from '../lib/storage';
+import { ShareBot } from '../components/ShareBot';
 import type { GameSettings } from './Game';
 
 const CLASSES: TimeClass[] = ['bullet', 'blitz', 'rapid', 'classical', 'daily'];
@@ -89,7 +91,7 @@ export function Report({
 }) {
   const [you, setYou] = useState<Color | 'random'>('w');
   const [elo, setElo] = useState(() => (opponent.preset ? MAIA_ELO_MAX : clampElo(Math.round(ratingFor(opponent) / 50) * 50)));
-  const [yourElo, setYourElo] = useState(1500);
+  const [yourElo, setYourElo] = useState(() => clampElo(Math.round(loadYourElo() / 50) * 50));
   const [useBook, setUseBook] = useState(true);
   const [left] = useState(() => gameAgainst(opponent));
   const leftAt = moveToContinue(left);
@@ -108,7 +110,7 @@ export function Report({
         <button className="btn small ghost mb-3" onClick={onBack}>
           ← Another player
         </button>
-        <div className="row mb-4">
+        <div className="row mb-4" style={{ alignItems: 'flex-start' }}>
           <div className="avatar" style={{ width: 56, height: 56, fontSize: 24 }}>
             {opponent.username[0]?.toUpperCase()}
           </div>
@@ -118,7 +120,8 @@ export function Report({
               {opponent.site === 'demo' ? 'Demo player (made-up games)' : preset ? 'Classical over-the-board games' : opponent.site} · {opponent.games.length} games read
               {ratings.length > 0 && ' · ' + ratings.map(([tc, r]) => `${tc} ${r}`).join(' · ')}
             </p>
-            {preset && preset.matchGames > 0 && <p className="small muted m-0">Includes {preset.matchGames} games from this match.</p>}
+            {preset && preset.matchGames > 0 && <p className="small muted m-0">Includes {preset.matchGames} games from the 2026 title match.</p>}
+            <ShareBot opponent={opponent} />
           </div>
         </div>
       </div>
@@ -224,7 +227,15 @@ export function Report({
           </div>
           <div className="field mt-3">
             <label htmlFor="you-elo">Your rating (helps the bot judge positions)</label>
-            <select id="you-elo" className="input" value={yourElo} onChange={(e) => setYourElo(Number(e.target.value))}>
+            <select
+              id="you-elo"
+              className="input"
+              value={yourElo}
+              onChange={(e) => {
+                setYourElo(Number(e.target.value));
+                saveYourElo(Number(e.target.value));
+              }}
+            >
               {eloOptions.map((r) => (
                 <option key={r} value={r}>
                   {r}

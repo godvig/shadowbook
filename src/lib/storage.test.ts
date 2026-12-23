@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { loadIdentity, saveIdentity } from './storage';
+import { loadIdentity, loadYourElo, saveIdentity, saveYourElo } from './storage';
 
 function fakeStorage() {
   const m = new Map<string, string>();
@@ -35,5 +35,27 @@ describe('identity', () => {
   it('works without storage', () => {
     vi.stubGlobal('localStorage', undefined);
     expect(loadIdentity()).toBeNull();
+  });
+});
+
+describe('your rating', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is remembered, and 1500 until you have chosen one', () => {
+    vi.stubGlobal('localStorage', fakeStorage());
+    expect(loadYourElo()).toBe(1500);
+    saveYourElo(1850);
+    expect(loadYourElo()).toBe(1850);
+  });
+
+  it('is 1500 for a value it cannot read, and without storage', () => {
+    const ls = fakeStorage();
+    vi.stubGlobal('localStorage', ls);
+    saveYourElo(1850);
+    ls.m.forEach((_, key) => ls.setItem(key, 'strong'));
+    expect(loadYourElo()).toBe(1500);
+    vi.stubGlobal('localStorage', undefined);
+    saveYourElo(1850);
+    expect(loadYourElo()).toBe(1500);
   });
 });

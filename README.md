@@ -17,7 +17,9 @@ Built by [Adam Englund](https://adamenglund.eu/).
 ## Live demo
 
 **[shadowbook.godvig.com](https://shadowbook.godvig.com/)** – no account needed. Scout any public
-player, or spar the built-in demo player *BishopBjörn* (a made-up 1540 with a weakness for the Fried Liver).
+player, or go straight to a bot: [Sindarov](https://shadowbook.godvig.com/#play/sindarov),
+[Gukesh](https://shadowbook.godvig.com/#play/gukesh) or the demo player
+[*BishopBjörn*](https://shadowbook.godvig.com/#play/demo) (a made-up 1540 with a weakness for the Fried Liver).
 
 ## Quick start
 
@@ -48,6 +50,7 @@ Requires Node 20+. `npm run build` produces a static site in `dist/` that can be
   chess.com/Lichess APIs and are cached locally in IndexedDB. Neither contacts the match hub's server, even when you are
   logged in there. Visits are counted anonymously.
 - **Works without an account** – chess.com and Lichess games are public, a PGN upload works for anything else.
+- **Share a bot** – "Share this bot" in the report sends its link, and whoever opens it can spar the same player.
 - **Spar like Gukesh or Sindarov** – two preset bots for the 2026 World Championship. Each opens with the moves the
   player chose in their classical over-the-board games of 2024–2026, as often as they chose them, then hands over to
   Maia3 at 2600: it opens like a world-class player, then plays like a strong human – not at world-champion strength.
