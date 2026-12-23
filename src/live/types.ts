@@ -27,18 +27,8 @@ export interface Message {
 export interface Me {
   id: string;
   username: string;
-  admin: boolean;
   /** Not known until the match server has answered (account.ts). */
-  predictions?: { game_id: number; pick: Pick }[];
-  matchPick?: Finalist | null;
+  admin: boolean;
 }
 
 export const NAMES: Record<Finalist, string> = { gukesh: 'Gukesh', sindarov: 'Sindarov' };
-
-export interface SyncSettings {
-  broadcast_id: string | null;
-  enabled: boolean;
-  last_run: string | null;
-  last_summary: string | null;
-  last_error: string | null;
-}

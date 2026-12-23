@@ -45,24 +45,17 @@ export interface ReviewActions {
 }
 
 export default function GameReview({ game, tally, presets, actions }: { game: LiveGame; tally: Partial<Record<Pick, number>>; presets: PresetId[]; actions: ReviewActions }) {
-  const live = game.status === 'live';
-  const [pinned, setPinned] = useState<number | null>(live ? null : 0);
+  const [ply, go] = useState(0);
   const [engineOn, setEngineOn] = useStoredFlag(PREF.engine, true);
-  // One remembered choice for live games (off by default) and one for finished games (on by default).
-  const [arrowLive, setArrowLive] = useStoredFlag(PREF.arrowLive, false);
-  const [arrowDone, setArrowDone] = useStoredFlag(PREF.arrowFinished, true);
-  const [arrowOn, setArrowOn] = live ? [arrowLive, setArrowLive] : [arrowDone, setArrowDone];
-  // A finished game opens at the start; a live one follows the newest move (a large ply means "the last").
-  const { moves, fens, state, startLocal } = useAnalysis(game.id, game.pgn, pinned ?? Number.MAX_SAFE_INTEGER, { engineOn, autoLocal: true });
+  const [arrowOn, setArrowOn] = useStoredFlag(PREF.arrow, true);
+  const { moves, fens, state, startLocal } = useAnalysis(game.id, game.pgn, ply, { engineOn, autoLocal: true });
   const last = moves.length;
-  const ply = Math.min(pinned ?? last, last);
   const evals = useMemo(() => state?.evals ?? [], [state]);
   const marks = useMemo(() => marksFor(moves, evals, START_FEN), [moves, evals]);
   const points = useMemo(() => graphPoints(fens.map((_, i) => evals[i]), whiteShare), [fens, evals]);
   const shown = evals[ply];
   const area = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLOListElement>(null);
-  const go = (p: number | null) => setPinned(p !== null && p >= last && live ? null : p);
 
   useEffect(() => {
     const move = list.current?.querySelector('.on');
@@ -96,40 +89,31 @@ export default function GameReview({ game, tally, presets, actions }: { game: Li
         </button>
       </p>
       <header className="lv-review-head">
-        <h1>
-          {game.label}
-          {live && <span className="lv-livetag">Live</span>}
-        </h1>
+        <h1>{game.label}</h1>
         <p className="lv-review-players">
           {white ? <PlayerName who={white} /> : 'White'} <span className="lv-muted-text">vs</span> {black ? <PlayerName who={black} /> : 'Black'}
           <span className="sep">·</span>
-          {game.status === 'finished' ? (
-            w === 'draw' ? (
-              <strong className="lv-pname">Draw</strong>
-            ) : w ? (
+          {w === 'draw' ? (
+            <strong className="lv-pname">Draw</strong>
+          ) : (
+            w && (
               <>
                 <PlayerName who={w} /> won
               </>
-            ) : (
-              game.result
             )
-          ) : live ? (
-            'In progress'
-          ) : (
-            'Not started'
           )}
         </p>
         <p className="lv-review-meta">
           {game.opening && <span>{game.opening}</span>}
-          <span className="lv-review-call">
-            Community call: <CallCell votes={tally} />
-          </span>
+          {Object.keys(tally).length > 0 && (
+            <span className="lv-review-call">
+              Community call: <CallCell votes={tally} />
+            </span>
+          )}
         </p>
       </header>
 
-      {!last ? (
-        <p className="lv-notice">The moves appear here when the game starts.</p>
-      ) : (
+      {last > 0 && (
         <div className="lv-review-main">
           <div className="lv-review-boardcol">
             <div
@@ -147,7 +131,7 @@ export default function GameReview({ game, tally, presets, actions }: { game: Li
                 const to = stepKey(e.key, ply, last);
                 if (to === undefined) return;
                 e.preventDefault();
-                go(e.key === 'End' ? null : to);
+                go(to);
               }}
             >
               <div className="lv-player">
@@ -176,13 +160,11 @@ export default function GameReview({ game, tally, presets, actions }: { game: Li
                 <button onClick={() => go(0)} aria-label="First move">«</button>
                 <button onClick={() => go(Math.max(0, ply - 1))} aria-label="Previous move">‹</button>
                 <button onClick={() => go(Math.min(last, ply + 1))} aria-label="Next move">›</button>
-                <button onClick={() => go(null)} className={pinned === null ? 'on' : ''}>
-                  {live ? 'Follow live' : 'Last move'}
-                </button>
+                <button onClick={() => go(last)}>Last move</button>
               </div>
             </div>
 
-            <EvalGraph points={points} marks={marks} ply={ply} onPly={(p) => go(p)} />
+            <EvalGraph points={points} marks={marks} ply={ply} onPly={go} />
             <p className="lv-eval-status" aria-live="polite">
               {!engineOn
                 ? 'Engine off: only evaluations from the broadcast or prepared analysis are shown.'

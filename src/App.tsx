@@ -15,7 +15,6 @@ import { MATCH_PAGES, MATCH_PATH, isMatchPath, matchLang } from './live/routes';
 import { countEvent, countView } from './lib/counter';
 import { isLibraryHash } from './rep/route';
 import { reviewIdFrom } from './live/review';
-import { accountSlot } from './live/account';
 import { useAccount } from './live/useAccount';
 import { AccountMenu } from './components/AccountMenu';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -187,20 +186,20 @@ export default function App() {
           <button aria-current={spar ? 'page' : undefined} onClick={() => setView({ name: 'home' })}>
             Spar
           </button>
-          <button aria-current={view.name === 'match' ? 'page' : undefined} onClick={() => setView({ name: 'match' })}>
-            Match
-          </button>
           <button
             aria-current={view.name === 'library' ? 'page' : undefined}
             onClick={() => setView({ name: 'library', key: view.name === 'library' ? Date.now() : undefined })}
           >
             Library
           </button>
+          <button aria-current={view.name === 'match' ? 'page' : undefined} onClick={() => setView({ name: 'match' })}>
+            Match
+          </button>
         </nav>
         <span className="spacer" />
-        {accountSlot(view.name === 'match', !!account.me) !== 'none' && (
+        {account.me && (
           <span className="topbar-account">
-            <AccountMenu account={account} onMatch={view.name === 'match'} onPrivacy={() => setView({ name: 'privacy' })} />
+            <AccountMenu me={account.me} account={account} onPrivacy={() => setView({ name: 'privacy' })} />
           </span>
         )}
         <a className="gh" href="https://github.com/godvig/shadowbook">GitHub</a>

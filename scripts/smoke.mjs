@@ -5,7 +5,7 @@
 //   npm run build && npm run smoke      (CHROME_PATH=/path/to/chrome when Google Chrome is not installed)
 //
 // No request leaves this machine. The match database answers only in the cases with `data`, from smoke-fixture.json:
-// two games of the match, with invented usernames.
+// a chat with invented usernames. The games are in the build, so the hub has to show them without the database too.
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
@@ -25,7 +25,7 @@ const PAGES_TO_OPEN = [
   ['/#library', 'Your library'],
   ['/#privacy', 'Who runs this'],
   ...PAGES.map((page) => [page.path, 'Match board']),
-  [REVIEW, '← Match hub'],
+  [REVIEW, 'Game 3'],
 ];
 /** What a browser may lack, taken away before the page's own code runs. */
 const BROWSERS = {
@@ -133,7 +133,7 @@ const tryAgain = async (page) => {
 const cases = [
   ...Object.entries(BROWSERS).flatMap(([browser, setup]) => PAGES_TO_OPEN.map(([address, shows]) => ({ name: `${address} ${browser}`, address, shows, setup }))),
   { name: `${HUB} with match data`, address: HUB, shows: data.messages[0].body, data },
-  { name: `${REVIEW} with match data`, address: REVIEW, shows: 'Game 3', data },
+  { name: `${HUB} when the games do not load`, address: HUB, gone: /\/match\/wcc2026\.json$/, shows: 'The games could not be loaded. Check your connection and try again.' },
   // A view you go to starts at its top. The hub has no heading of its own when it is not opened by its address.
   { name: 'Report from the end of the start page', address: '/', act: demoFromBelow, shows: 'Favourite lines', atTop: true },
   { name: 'A game after a reload, and after Back and Forward', address: '/#play/demo', act: playAndReload, shows: 'Your move' },
@@ -144,7 +144,7 @@ const cases = [
   ...['/', '/#library'].map((address) => ({ name: `${address} when logged in`, address, setup: loggedIn, shows: 'RookRita', never: /supabase\.co/ })),
   // A tab left open over a new deploy: the file the tab asks for is gone.
   { name: 'Match tab when its file is gone', address: '/', act: openMatch, gone: /\/assets\/Match-[^/]+\.js$/, shows: 'This part of Shadowbook did not load' },
-  { name: `${REVIEW} when its file is gone`, address: REVIEW, data, gone: /\/assets\/GameReview-[^/]+\.js$/, shows: '← Match hub' },
+  { name: `${REVIEW} when its file is gone`, address: REVIEW, gone: /\/assets\/GameReview-[^/]+\.js$/, shows: '← Match hub' },
   // The page loads again by itself, and still knows what it was asked to add.
   { name: 'Add to my book when the page has to load again', address: REVIEW, data, act: addToBook, gone: /\/assets\/Library-[^/]+\.js$/, times: 1, shows: 'Add to my book' },
   { name: 'The bot moves when its engine is tried again', address: '/#play/demo', act: tryAgain, shows: 'Your move' },

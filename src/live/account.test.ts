@@ -1,17 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accountSlot, expiredText, rememberedMe, shouldAskWhoami, uncheckedNotice } from './account';
-
-describe('account slot in the top bar', () => {
-  it('shows the menu on every tab when logged in', () => {
-    expect(accountSlot(true, true)).toBe('menu');
-    expect(accountSlot(false, true)).toBe('menu');
-  });
-
-  it('offers the login on the match hub only', () => {
-    expect(accountSlot(true, false)).toBe('login');
-    expect(accountSlot(false, false)).toBe('none');
-  });
-});
+import { EXPIRED, loggedInNotice, rememberedMe, shouldAskWhoami, uncheckedNotice } from './account';
 
 describe('who is logged in', () => {
   it('asks the match server in the match hub only, with a login, and once', () => {
@@ -30,17 +18,23 @@ describe('who is logged in', () => {
     expect(rememberedMe('lio_abc', null)).toBeNull();
     expect(rememberedMe(null, 'RookRita')).toBeNull();
   });
+
+  it('says after a login where to download and delete, because the button was at the bottom and the menu is at the top', () => {
+    expect(loggedInNotice('RookRita')).toEqual({
+      text: 'You are logged in as RookRita. Download or delete your data in the menu with your name, at the top right.',
+      error: false,
+    });
+  });
 });
 
 describe('what a failed call says about the login', () => {
   it('says where to log in again: only the match hub has the button', () => {
-    expect(expiredText(true)).toBe('Your Lichess login has expired. Log in again to chat.');
-    expect(expiredText(false)).toBe('Your Lichess login has expired. Log in again on the Match tab.');
+    expect(EXPIRED).toBe('Your Lichess login has expired. Log in again at the bottom of the match hub.');
   });
 
   it('does not blame the login when the server is the one that failed, and offers to ask again', () => {
     for (const status of [0, 500, 503])
-      expect(uncheckedNotice(status, 'Request failed.')).toEqual({ text: "Couldn't check your Lichess login. The match server didn't answer.", error: true, retry: true });
+      expect(uncheckedNotice(status, 'Lichess did not answer. Try again in a minute.')).toEqual({ text: 'Lichess did not answer. Try again in a minute.', error: true, retry: true });
   });
 
   it("passes on the server's own words for a refusal, where asking again would not help", () => {

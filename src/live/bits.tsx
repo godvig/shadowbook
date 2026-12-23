@@ -25,7 +25,6 @@ export function CallCell({ votes }: { votes: Partial<Record<Pick, number>> }) {
   );
 }
 
-
 /** A yes/no preference kept in this browser (localStorage), e.g. the Engine switch. Works without storage too. */
 export function useStoredFlag(key: string, fallback: boolean): [boolean, (v: boolean) => void] {
   const [value, setValue] = useState(() => {
@@ -49,5 +48,5 @@ export function useStoredFlag(key: string, fallback: boolean): [boolean, (v: boo
   ];
 }
 
-/** Keys for those preferences. The arrow has one per kind of game, so its defaults differ (off live, on finished). */
-export const PREF = { engine: 'shadowbook.engine', arrowLive: 'shadowbook.arrow.live', arrowFinished: 'shadowbook.arrow.finished' } as const;
+/** Keys for those preferences. During the match the arrow had one for live games and one for finished ones; the latter remains. */
+export const PREF = { engine: 'shadowbook.engine', arrow: 'shadowbook.arrow.finished' } as const;
