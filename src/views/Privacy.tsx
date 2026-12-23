@@ -35,6 +35,7 @@ export function Privacy({ onBack }: { onBack: () => void }) {
       <h2>Sparring (no account)</h2>
       <ul>
         <li>When you scout a player, your browser downloads their public games straight from chess.com or Lichess. Shadowbook's servers are not involved.</li>
+        <li>The rating you choose for yourself is remembered in this browser (localStorage).</li>
         <li>Scouted players are cached in your browser (IndexedDB) for a few hours. Nothing is sent to us.</li>
         <li>The game you are playing is kept in this tab (sessionStorage), so that a reload does not lose it, and is gone when you close the tab.</li>
       </ul>

@@ -128,6 +128,19 @@ const snapshot = () => {
 /** The identity, kept current when it is saved or removed here or in another tab. */
 export const useIdentity = () => useSyncExternalStore(subscribe, snapshot, () => null);
 
+/** Your rating, as last chosen in a report: the bot and the debrief judge positions for players like you. */
+const YOUR_ELO_KEY = 'shadowbook.rating';
+
+export const loadYourElo = (): number => Number(local()?.getItem(YOUR_ELO_KEY)) || 1500;
+
+export function saveYourElo(elo: number): void {
+  try {
+    local()?.setItem(YOUR_ELO_KEY, String(elo));
+  } catch {
+    // Storage blocked or full: it has to be chosen again next time.
+  }
+}
+
 /**
  * The Library's "Today" summary (see rep/model/today.ts), written by the Library after every change. Home reads only
  * this key, so showing the box never opens the Library's database or loads its code.

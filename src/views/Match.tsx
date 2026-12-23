@@ -7,7 +7,8 @@ import { openAtTop } from '../lib/scroll';
 import { demoOpponent, scout, type Opponent } from '../lib/opponent';
 import { availablePresets, bookExit, loadPreset, type PresetId } from '../lib/presets';
 import { reloadOnce } from '../lib/reloadOnce';
-import { SourceError } from '../lib/sources';
+import { whyNotRead } from '../lib/sources';
+import { loadYourElo } from '../lib/storage';
 import * as api from '../live/api';
 import { getToken, login } from '../live/lichessAuth';
 import type { Account } from '../live/useAccount';
@@ -182,7 +183,7 @@ export function Match({
       const ucis = sansToUcis(sanMoves(g.pgn));
       const [before, withMatch] = await Promise.all([loadPreset(bot), loadPreset(bot, games)]);
       const n = bookExit(before.book, you === 'w' ? 'b' : 'w', ucis);
-      onSpar(withMatch, { you, elo: MAIA_ELO_MAX, yourElo: 1500, useBook: true }, ucis.slice(0, n));
+      onSpar(withMatch, { you, elo: MAIA_ELO_MAX, yourElo: loadYourElo(), useBook: true }, ucis.slice(0, n));
     } catch (e) {
       setNotice((e as Error).message);
     }
@@ -231,7 +232,7 @@ export function Match({
       try {
         setNotice('');
         const you: Color = g.white === bot ? 'b' : 'w';
-        onSpar(await loadPreset(bot, games), { you, elo: MAIA_ELO_MAX, yourElo: 1500, useBook: true }, ucis);
+        onSpar(await loadPreset(bot, games), { you, elo: MAIA_ELO_MAX, yourElo: loadYourElo(), useBook: true }, ucis);
       } catch (e) {
         setNotice((e as Error).message);
       }
@@ -645,7 +646,7 @@ function SparCard({ onScouted, games, presets }: { onScouted: (o: Opponent) => v
     try {
       onScouted(await scout(site, name.trim(), { onProgress: setBusy }));
     } catch (err) {
-      setError(err instanceof SourceError ? err.message : 'Something went wrong while reading the games.');
+      setError(whyNotRead(err));
     } finally {
       setBusy('');
     }

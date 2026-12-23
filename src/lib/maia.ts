@@ -1,4 +1,5 @@
 import type { Maia3 } from 'maia3-js/web';
+import runtimeUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
 
 /**
  * Maia3 is a neural network trained to predict the move a human of a given rating would play.
@@ -21,10 +22,23 @@ export function onMaiaProgress(fn: (pct: number) => void): () => void {
   return () => listeners.delete(fn);
 }
 
+/**
+ * ONNX Runtime, which runs the network, starts once: after a start that failed it refuses every other one until the page
+ * is loaded again. So its file is fetched before it starts, and "Try again" works when it was the connection that failed.
+ * The start itself then finds the file in the browser's cache.
+ */
+async function fetchRuntime(): Promise<void> {
+  const res = await fetch(runtimeUrl);
+  if (!res.ok) throw new Error(`The engine's file was answered with ${res.status}.`);
+  await res.arrayBuffer();
+}
+
 export function loadMaia(): Promise<Maia3> {
   if (!instance) {
     const base = import.meta.env.BASE_URL;
     instance = import('maia3-js/web').then(async ({ Maia3 }) => {
+      listeners.forEach((fn) => fn(0));
+      await fetchRuntime();
       const maia = new Maia3({
         variant: '5m',
         url: `${base}models/maia3_5m.onnx`,

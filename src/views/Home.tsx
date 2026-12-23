@@ -1,12 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { Board } from '../components/Board';
-import { demoOpponent, makeOpponent, scout, type Opponent } from '../lib/opponent';
-import { gamesFromPgn, mostFrequentPlayer, SourceError } from '../lib/sources';
+import { PgnUpload } from '../components/PgnUpload';
+import { scout, type Opponent, type ScoutOptions } from '../lib/opponent';
+import { readOpponent } from '../lib/readOpponent';
+import { whyNotRead } from '../lib/sources';
 import { loadTodaySummary, recentPlayers, useIdentity } from '../lib/storage';
 import { today as todayOf } from '../rep/model/today';
 import { TodayBox } from '../rep/TodayBox';
 import type { LibraryStart } from './Library';
 import type { Site } from '../lib/types';
+
+/** For someone without a name in mind (lib/playRoute.ts). */
+const FAMOUS = [
+  { who: 'sindarov', label: 'Sindarov, world champion' },
+  { who: 'gukesh', label: 'Gukesh' },
+  { who: 'demo', label: 'BishopBjörn, a made-up 1540' },
+];
 
 const HERO_FEN = 'rnbqkbnr/pp3ppp/4p3/2pp4/4PP2/2N5/PPPP2PP/R1BQKBNR w KQkq - 0 4';
 
@@ -20,7 +29,6 @@ export function Home({ onScouted, onLibrary }: { onScouted: (o: Opponent) => voi
   const [missing, setMissing] = useState(false);
   const userField = useRef<HTMLInputElement>(null);
   const [recent, setRecent] = useState<{ site: Site; username: string }[]>([]);
-  const file = useRef<HTMLInputElement>(null);
   const abort = useRef<AbortController | null>(null);
   // Your own username, if you told the Library once. The scout form below is for opponents and is never filled in.
   const you = useIdentity();
@@ -36,36 +44,21 @@ export function Home({ onScouted, onLibrary }: { onScouted: (o: Opponent) => voi
     return () => abort.current?.abort();
   }, []);
 
-  async function run(s: 'chess.com' | 'lichess', name: string, refresh = false) {
-    if (!name.trim()) return;
+  async function open(from: string, read: (opts: ScoutOptions) => Promise<Opponent>) {
     setBusy(true);
     setError('');
-    abort.current = new AbortController();
+    const { signal } = (abort.current = new AbortController());
     try {
-      onScouted(await scout(s, name.trim(), { onProgress: setProgress, signal: abort.current.signal, refresh }));
+      const opponent = await read({ onProgress: setProgress, signal });
+      if (!signal.aborted) onScouted(opponent);
     } catch (e) {
-      if (abort.current.signal.aborted) return;
-      const msg = e instanceof SourceError ? e.message : 'Something went wrong while reading the games.';
-      setError(
-        e instanceof SourceError && e.kind === 'network' && s === 'chess.com'
-          ? `${msg} chess.com sometimes blocks requests from other websites – try again, use Lichess, or upload a PGN export.`
-          : msg,
-      );
+      if (!signal.aborted) setError(whyNotRead(e, from));
     } finally {
       setBusy(false);
       setProgress('');
     }
   }
-
-  async function onFile(f: File) {
-    const games = gamesFromPgn(await f.text());
-    const player = username.trim() || mostFrequentPlayer(games);
-    if (!games.length || !player) {
-      setError('No games found in that file.');
-      return;
-    }
-    onScouted(makeOpponent('pgn', player, games));
-  }
+  const run = (s: 'chess.com' | 'lichess', name: string) => open(s, (opts) => scout(s, name.trim(), opts));
 
   return (
     <>
@@ -125,9 +118,6 @@ export function Home({ onScouted, onLibrary }: { onScouted: (o: Opponent) => voi
               <button className="btn primary" type="submit" disabled={busy}>
                 {busy ? 'Scouting…' : 'Scout player'}
               </button>
-              <button type="button" className="btn" disabled={busy} onClick={() => onScouted(demoOpponent())}>
-                Try the demo player
-              </button>
             </div>
             <div role="status">{busy && <p className="small muted m-0 mt-3">{progress}</p>}</div>
             {error && (
@@ -135,13 +125,17 @@ export function Home({ onScouted, onLibrary }: { onScouted: (o: Opponent) => voi
                 {error}
               </p>
             )}
-            <div className="row small muted mt-3">
-              <span>The demo player, BishopBjörn, plays made-up games. Have a PGN export instead?</span>
-              <button type="button" className="btn small ghost" onClick={() => file.current?.click()}>
-                Upload a PGN file
-              </button>
-              <input ref={file} type="file" accept=".pgn,text/plain" hidden onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
+            <div className="row small mt-4">
+              <span className="muted">No one in mind?</span>
+              {FAMOUS.map(({ who, label }) => (
+                <button key={who} type="button" className="btn small" disabled={busy} onClick={() => open(who, (opts) => readOpponent(who, opts))}>
+                  {label}
+                </button>
+              ))}
             </div>
+            <p className="small muted m-0 mt-3">
+              Have a PGN export instead? <PgnUpload className="text-link" wanted={username} onOpened={onScouted} onError={setError} />
+            </p>
           </form>
           {you && (
             <div className="row small mt-3">

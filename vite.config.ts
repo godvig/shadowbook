@@ -44,8 +44,8 @@ export default defineConfig({
   base: '/',
   plugins: [react(), preloadMatchOnMatchPages()],
   resolve: {
-    // maia3-js imports the full onnxruntime-web build; we only need the CPU/wasm backend.
-    alias: { 'onnxruntime-web': 'onnxruntime-web/wasm' },
+    // maia3-js imports the full onnxruntime-web build; we only need the CPU/wasm backend. Its files keep their own paths.
+    alias: [{ find: /^onnxruntime-web$/, replacement: 'onnxruntime-web/wasm' }],
   },
   build: {
     target: 'es2022',
