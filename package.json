@@ -15,6 +15,7 @@
     "test": "vitest run",
     "presets": "node scripts/build-presets.mjs",
     "match-pages": "node scripts/match-pages.mjs",
+    "match-archive": "node --no-warnings scripts/build-match-archive.mjs",
     "smoke": "node scripts/smoke.mjs",
     "function:bundle": "node scripts/bundle-function.mjs",
     "openings": "node scripts/build-openings.mjs"

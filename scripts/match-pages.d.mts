@@ -14,6 +14,8 @@ export interface MatchPage {
   challengerAlias?: string;
   heading: string;
   intro: string[];
+  /** The table of games. Left out of the pages that keep their texts from before the match. */
+  games?: { heading: string; columns: string[] };
   howHeading: string;
   /** [bold lead, rest of the line]; the rest may contain HTML. */
   how: [string, string][];

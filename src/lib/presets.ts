@@ -1,4 +1,5 @@
 import { Chess } from 'chess.js';
+import { loadArchive } from '../live/archive';
 import { bookMoves, type PlayerBook } from './book';
 import { playUci, sansToUcis } from './chess';
 import { makeOpponent, type Opponent } from './opponent';
@@ -39,7 +40,7 @@ export interface PresetFile {
   games: Game[];
 }
 
-/** A game of this match as stored by the live hub (the Supabase `games` table). */
+/** A game of this match, as the archive has it (live/archive.ts). */
 export interface MatchGame {
   id: number;
   white: PresetId | null;
@@ -100,9 +101,17 @@ function fetchPreset(id: PresetId): Promise<PresetFile> {
   return p;
 }
 
-/** Loads a preset bot. Finished games of this match, when given, are merged into its book. */
-export async function loadPreset(id: PresetId, match: MatchGame[] = []): Promise<Opponent> {
-  return presetOpponent(id, await fetchPreset(id), match);
+/** The games of this match. A bot without them is still worth playing, so a file that does not come is no error. */
+const matchGames = (): Promise<MatchGame[]> =>
+  loadArchive().then(
+    (archive) => archive.games,
+    () => [],
+  );
+
+/** Loads a preset bot, with the finished games of this match in its book. `[]` gives the bot as it was before the match. */
+export async function loadPreset(id: PresetId, match?: MatchGame[]): Promise<Opponent> {
+  const [file, games] = await Promise.all([fetchPreset(id), match ?? matchGames()]);
+  return presetOpponent(id, file, games);
 }
 
 /**

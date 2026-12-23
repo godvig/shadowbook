@@ -6,16 +6,20 @@
 // Each page carries its own title, description, hreflang links, Open Graph tags and structured data,
 // and the app mounts on top of it. The sitemap is written from the same list. The pages are generated before `npm run dev`
 // and `npm run build` and are git-ignored; run `npm run match-pages` after changing a text to refresh the committed sitemap. Paths and titles must also match src/live/routes.ts.
-import { mkdirSync, writeFileSync } from 'node:fs';
+// The table of games comes from public/match/wcc2026.json (scripts/build-match-archive.mjs).
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const SITE = 'https://shadowbook.godvig.com';
 const REPO = 'https://github.com/godvig/shadowbook';
 /** Date of the last change to the page texts, for the sitemap. */
-const LASTMOD = '2026-12-21';
+const LASTMOD = '2026-12-23';
 
 const REACTIONS = '<code>!!</code> <code>!</code> <code>?</code> <code>??</code> <code>½</code>';
+const { games: GAMES } = JSON.parse(readFileSync(new URL('../public/match/wcc2026.json', import.meta.url), 'utf8'));
+const NAMES = { gukesh: 'Gukesh', sindarov: 'Sindarov' };
+const RESULTS = { '1-0': '1–0', '0-1': '0–1', '1/2-1/2': '½–½' };
 
 /** @type {import('./match-pages.d.mts').MatchPage[]} */
 export const PAGES = [
@@ -24,40 +28,39 @@ export const PAGES = [
     label: 'English',
     path: '/world-chess-championship-2026/',
     ogLocale: 'en_US',
-    title: 'Gukesh vs Sindarov: World Chess Championship 2026',
+    title: 'Sindarov beat Gukesh 7½–5½: World Chess Championship 2026',
     description:
-      'Predict every game of Gukesh vs Sindarov, the 2026 World Chess Championship in Geneva. Follow the moves live, chat move by move and spar the openings. Free.',
-    ogTitle: 'Gukesh vs Sindarov: call every game on Shadowbook',
+      'Javokhir Sindarov took the world chess title from Gukesh, 7½–5½ in Geneva in 2026. Replay all 13 games with engine marks and spar their openings. Free.',
+    ogTitle: 'Sindarov beat Gukesh 7½–5½: all 13 games on Shadowbook',
     ogImageAlt: 'A dark pawn in a spotlight between the names Gukesh and Sindarov.',
     eventName: 'FIDE World Chess Championship 2026: Gukesh vs Sindarov',
-    heading: 'Gukesh vs Sindarov: World Chess Championship 2026 predictions and live chat',
+    heading: 'World Chess Championship 2026: Sindarov beat Gukesh 7½–5½',
     intro: [
-      'The 2026 World Chess Championship is a 14-game match in Geneva between the defending champion, Gukesh Dommaraju of India, and the challenger, Javokhir Sindarov of Uzbekistan. Game 1 is on 24 November 2026; the first player to 7½ points wins the title.',
-      'Shadowbook Live is a free companion for the match. Call the result of every game, climb the leaderboard, follow the moves and the clocks live, and talk about the game in a chat where every message is pinned to the move it was written at. When a game is over, spar its opening yourself against a bot that plays like a human.',
+      'Javokhir Sindarov of Uzbekistan won the 2026 World Chess Championship in Geneva, 7½–5½ against the defending champion, Gukesh Dommaraju of India. The match of up to 14 classical games began on 24 November and was decided by the draw in game 13 on 10 December.',
+      'Every game is still here, with its moves, clocks and engine marks. Replay it, play on from any position against a bot that opens like either player, or spar the opening yourself.',
     ],
-    howHeading: 'How it works',
+    games: { heading: 'The 13 games', columns: ['Game', 'White', 'Black', 'Result', 'Opening'] },
+    howHeading: 'What you can do here',
     how: [
-      ['Predict every game', ': Gukesh, draw or Sindarov. Calls lock at the first move. Upsets that fewer than a third saw coming score double.'],
-      ['Pick the match winner', ' before game 1 for 3 extra points.'],
-      ['Live board', ': moves, clocks and results from the official Lichess broadcast, updated every 30 seconds.'],
-      ['Chat pinned to moves', `: click a message's move tag to see the position at that moment. React with ${REACTIONS}.`],
-      ['Match stats', ': openings played, how often the crowd was right, and your own record.'],
+      ['Review a game', ': the moves with their clocks, an evaluation bar and graph, and marks on the mistakes.'],
+      ['Spar the opening', ": start where the game left the bot's book. The bot opens like Gukesh or Sindarov, then plays like a strong human."],
+      ['Train the opening', ': add it to your own Library and repeat it until it sticks.'],
     ],
     faqHeading: 'Questions',
     faq: [
       [
-        'When is the 2026 World Chess Championship?',
-        'The match between Gukesh and Javokhir Sindarov is played in Geneva. Game 1 is on 24 November 2026, the classical games run until 11 December at the latest, and tiebreaks, if needed, are on 12 December.',
+        'Who won the 2026 World Chess Championship?',
+        'Javokhir Sindarov, with three wins, one loss and nine draws against Gukesh Dommaraju, who had held the title since 2024.',
       ],
       [
-        'How do predictions work on Shadowbook?',
-        'Before each game you call Gukesh, a draw or Sindarov. Calls lock when the game starts. A correct call is worth 1 point, or 2 points if fewer than a third of predictors agreed with you. Picking the match winner before game 1 is worth 3 more.',
+        'Why were only 13 of the 14 games played?',
+        'The first player to 7½ points won the title. The draw in game 13 gave Sindarov the last half point, so game 14, planned for 11 December, was not needed.',
       ],
       [
         'Do I need an account?',
-        'No account is needed to follow the score, the board and the chat. To predict and post, log in with your Lichess account. Shadowbook never sees your password or e-mail address.',
+        'No. If you predicted or chatted during the match, you can log in with Lichess to download or delete what Shadowbook stores about you.',
       ],
-      ['Is it free?', 'Yes. No ads and no money involved, only points. Visits are counted anonymously, without cookies. The code is open source.'],
+      ['Is it free?', 'Yes, and there are no ads. Visits are counted anonymously, without cookies. The code is open source.'],
       ['Is this an official FIDE site?', 'No. Shadowbook is an independent fan project and is not affiliated with FIDE.'],
     ],
     homeLink: "Spar against anyone's openings",
@@ -68,46 +71,46 @@ export const PAGES = [
     label: 'Svenska',
     path: '/sv/schack-vm-2026/',
     ogLocale: 'sv_SE',
-    title: 'Schack-VM 2026: Gukesh mot Sindarov – tippa och chatta live',
+    title: 'Schack-VM 2026: Sindarov slog Gukesh med 7½–5½',
     description:
-      'Tippa varje parti i schack-VM 2026 mellan Gukesh och Sindarov i Genève, följ dragen live, chatta drag för drag och spela öppningarna själv. Gratis.',
-    ogTitle: 'Schack-VM 2026: tippa varje parti på Shadowbook',
+      'Javokhir Sindarov tog VM-titeln i schack från Gukesh, 7½–5½ i Genève. Spela upp alla 13 partier med datoranalys och spela öppningarna själv. Gratis.',
+    ogTitle: 'Schack-VM 2026: Sindarov slog Gukesh, alla 13 partier',
     ogImageAlt: 'En mörk bonde i strålkastarljus mellan namnen Gukesh och Sindarov.',
     eventName: 'Schack-VM 2026: Gukesh mot Sindarov',
-    heading: 'Schack-VM 2026: Gukesh mot Sindarov – tippa varje parti och chatta live',
+    heading: 'Schack-VM 2026: Sindarov slog Gukesh med 7½–5½',
     intro: [
-      'Världsmästerskapet i schack 2026 är en titelmatch över 14 partier i Genève mellan den regerande världsmästaren Gukesh Dommaraju från Indien och utmanaren Javokhir Sindarov från Uzbekistan. Parti 1 spelas den 24 november 2026, och den som först når 7½ poäng blir världsmästare.',
-      'Shadowbook Live är en gratis följeslagare till matchen. Tippa varje parti, klättra på topplistan, följ dragen och klockorna live och prata om partiet i en chatt där varje meddelande är knutet till draget det skrevs vid. När partiet är slut kan du spela öppningen själv mot en bot som spelar som en människa. Själva sajten är på engelska.',
+      'Javokhir Sindarov från Uzbekistan vann världsmästerskapet i schack 2026 i Genève, med 7½–5½ mot den regerande världsmästaren Gukesh Dommaraju från Indien. Matchen över högst 14 partier började den 24 november och avgjordes av remin i parti 13 den 10 december.',
+      'Alla partier finns kvar här, med drag, klockor och datoranalys. Spela upp dem, spela vidare från valfri ställning mot en bot som öppnar som någon av spelarna, eller spela öppningen själv. Själva sajten är på engelska.',
     ],
-    howHeading: 'Så fungerar det',
+    games: { heading: 'De 13 partierna', columns: ['Parti', 'Vit', 'Svart', 'Resultat', 'Öppning'] },
+    howHeading: 'Det här kan du göra',
     how: [
-      ['Tippa varje parti', ': Gukesh, remi eller Sindarov. Tipset låses vid första draget. Skrällar som färre än en tredjedel såg komma ger dubbla poäng.'],
-      ['Tippa matchvinnaren', ' före parti 1 för 3 extra poäng.'],
-      ['Livebräde', ': drag, klockor och resultat från Lichess officiella sändning, uppdaterat var 30:e sekund.'],
-      ['Chatt knuten till dragen', `: klicka på ett meddelandes dragmärke för att se ställningen just då. Reagera med ${REACTIONS}.`],
-      ['Matchstatistik', ': spelade öppningar, hur ofta folket hade rätt och ditt eget facit.'],
+      ['Gå igenom ett parti', ': dragen med klockor, en stapel och en graf som visar vem som stod bättre, och märken vid misstagen.'],
+      ['Spela öppningen', ': börja där partiet lämnade botens öppningsbok. Boten öppnar som Gukesh eller Sindarov och spelar sedan som en stark människa.'],
+      ['Träna öppningen', ': lägg den i ditt eget bibliotek och repetera den tills den sitter.'],
     ],
     faqHeading: 'Frågor och svar',
     faq: [
       [
-        'När spelas schack-VM 2026?',
-        'Titelmatchen mellan Gukesh och Javokhir Sindarov spelas i Genève. Parti 1 spelas den 24 november 2026, de klassiska partierna pågår som längst till den 11 december, och eventuellt särspel avgörs den 12 december.',
+        'Vem vann schack-VM 2026?',
+        'Javokhir Sindarov, med tre vinster, en förlust och nio remier mot Gukesh Dommaraju, som hade varit världsmästare sedan 2024.',
       ],
       [
-        'Hur fungerar tipsen?',
-        'Före varje parti tippar du Gukesh, remi eller Sindarov. Tipset låses när partiet startar. Rätt tips ger 1 poäng, eller 2 poäng om färre än en tredjedel tippade samma sak. Rätt matchvinnare, tippad före parti 1, ger 3 poäng till.',
+        'Varför spelades bara 13 av de 14 partierna?',
+        'Den som först fick 7½ poäng vann titeln. Remin i parti 13 gav Sindarov den sista halva poängen, så parti 14, som var planerat till den 11 december, behövdes inte.',
       ],
       [
         'Behöver jag ett konto?',
-        'Nej, för att följa ställningen, brädet och chatten behövs inget konto. För att tippa och skriva loggar du in med ditt Lichess-konto. Shadowbook ser aldrig ditt lösenord eller din e-postadress.',
+        'Nej. Om du tippade eller chattade under matchen kan du logga in med Lichess för att hämta eller radera det som Shadowbook har sparat om dig.',
       ],
-      ['Kostar det något?', 'Nej. Ingen reklam och inga pengar, bara poäng. Besöken räknas anonymt, utan kakor. Koden är öppen källkod.'],
+      ['Kostar det något?', 'Nej, och det finns ingen reklam. Besöken räknas anonymt, utan kakor. Koden är öppen källkod.'],
       ['Är det här FIDE:s officiella sida?', 'Nej. Shadowbook är ett fristående fanprojekt utan koppling till FIDE.'],
     ],
     homeLink: 'Spela mot vem som helst',
     sourceLink: 'Källkod på GitHub',
   },
   {
+    // The Uzbek and Hindi texts are from before the match. They wait for someone who speaks the language.
     // Uzbek, Latin script. The challenger is "Javohir Sindorov" in Uzbek; the international spelling is given once.
     lang: 'uz',
     label: 'O‘zbekcha',
@@ -217,7 +220,7 @@ function structuredData(page) {
       sport: 'Chess',
       inLanguage: page.lang,
       startDate: '2026-11-24',
-      endDate: '2026-12-12',
+      endDate: '2026-12-10',
       eventStatus: 'https://schema.org/EventScheduled',
       eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
       location: {
@@ -240,6 +243,26 @@ function structuredData(page) {
       mainEntity: page.faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
     },
   ];
+}
+
+/** The games as a table, for crawlers and readers without JavaScript: the app lists them itself. Lichess names the openings in English. */
+function gamesTable({ heading, columns }) {
+  const rows = GAMES.map((g) => {
+    const cells = [`<a href="#game/${g.id}">${g.id}</a>`, NAMES[g.white], NAMES[g.black], RESULTS[g.result]].map((cell) => `<td>${cell}</td>`);
+    return `          <tr>${cells.join('')}<td lang="en">${esc(g.opening)}</td></tr>`;
+  });
+  return `
+      <div class="seo-games">
+      <h2>${esc(heading)}</h2>
+      <table>
+        <thead>
+          <tr>${columns.map((c) => `<th scope="col">${esc(c)}</th>`).join('')}</tr>
+        </thead>
+        <tbody>
+${rows.join('\n')}
+        </tbody>
+      </table>
+      </div>`;
 }
 
 /** The full HTML document for one language. */
@@ -294,7 +317,7 @@ ${JSON.stringify(structuredData(page), null, 2).replace(/</g, '\\u003c')}
     ${root}
     <section class="seo-content" aria-labelledby="seo-h">
       <h1 id="seo-h">${esc(page.heading)}</h1>
-${page.intro.map((p) => `      <p>${esc(p)}</p>`).join('\n')}
+${page.intro.map((p) => `      <p>${esc(p)}</p>`).join('\n')}${page.games ? gamesTable(page.games) : ''}
       <h2>${esc(page.howHeading)}</h2>
       <ul>
 ${how}
@@ -319,8 +342,6 @@ export function renderSitemap() {
     (page) => `  <url>
     <loc>${url(page)}</loc>
     <lastmod>${LASTMOD}</lastmod>
-    <changefreq>hourly</changefreq>
-    <priority>${page === X_DEFAULT ? '1.0' : '0.9'}</priority>
 ${alternates}
   </url>`,
   ).join('\n');
@@ -330,8 +351,6 @@ ${entries}
   <url>
     <loc>${SITE}/</loc>
     <lastmod>${LASTMOD}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
   </url>
 </urlset>
 `;

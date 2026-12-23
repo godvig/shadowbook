@@ -2,13 +2,13 @@
 // Prepared evaluations for the review pages: public/evals/game-N.json for every finished match game,
 // so visitors' browsers need neither Lichess's cloud nor Stockfish for them (src/eval/analyse.ts reads these first).
 //
-//   npm run evals                      games from the match hub's database (read only, publishable key)
+//   npm run evals                      the games in public/match/wcc2026.json (scripts/build-match-archive.mjs)
 //   npm run evals -- --pgn games.pgn   games from a PGN file; the game number comes from [Round "N"]
 //                                      (or --game N for a file with one game)
 //   options: --force (redo games that already have a file), --games 2,3 (only these games), --depth 20,
 //            --jobs 3, --engine /path/to/stockfish
-// Exits 0 when there is nothing to do, non-zero on any error (so a failed scheduled run shows red). Only finished
-// games with moves get a file; nothing is written for any other game. .github/workflows/evals.yml runs it hourly.
+// Exits 0 when there is nothing to do, non-zero on any error. Only finished games with moves get a file; nothing is
+// written for any other game.
 //
 // Engine: a system `stockfish` binary when there is one (or --engine), else Stockfish from the stockfish npm
 // package (stockfish.js, the full single-threaded build, GPL-3.0) run by Node. Each position: depth 20, MultiPV 2.
@@ -42,22 +42,7 @@ function args(argv) {
   return o;
 }
 
-/** The match hub's public connection details, as the browser uses them (src/live/config.ts). */
-function supabaseConfig() {
-  const text = readFileSync(join(root, 'src/live/config.ts'), 'utf8');
-  const url = process.env.VITE_SUPABASE_URL ?? text.match(/https:\/\/[a-z0-9]+\.supabase\.co/)?.[0];
-  const key = process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? text.match(/sb_publishable_[A-Za-z0-9_-]+/)?.[0];
-  // Only ever the publishable key, which can read what any visitor can read.
-  if (!url || !key?.startsWith('sb_publishable_')) throw new Error('No Supabase URL or publishable key found.');
-  return { url, key };
-}
-
-async function gamesFromSupabase() {
-  const { url, key } = supabaseConfig();
-  const res = await fetch(`${url}/rest/v1/games?select=id,status,pgn&status=eq.finished&order=id`, { headers: { apikey: key } });
-  if (!res.ok) throw new Error(`Supabase answered ${res.status}`);
-  return (await res.json()).map((g) => ({ id: g.id, pgn: g.pgn }));
-}
+const gamesFromArchive = () => JSON.parse(readFileSync(join(root, 'public/match/wcc2026.json'), 'utf8')).games;
 
 function gamesFromPgn(file, only) {
   const text = readFileSync(file, 'utf8');
@@ -188,7 +173,7 @@ function systemStockfish() {
 
 async function main() {
   const o = args(process.argv.slice(2));
-  const games = o.pgn ? gamesFromPgn(o.pgn, o.game) : await gamesFromSupabase();
+  const games = o.pgn ? gamesFromPgn(o.pgn, o.game) : gamesFromArchive();
   const outDir = join(root, 'public/evals');
   mkdirSync(outDir, { recursive: true });
   const todo = games
