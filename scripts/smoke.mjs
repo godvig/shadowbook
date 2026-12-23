@@ -42,6 +42,21 @@ const loggedIn = () => {
   localStorage.setItem('shadowbook.lichessToken', 'lio_pretend');
   localStorage.setItem('shadowbook.lichessName', 'RookRita');
 };
+/** The account menu without a mouse: every choice leaves the focus somewhere, and never on "Yes, delete". */
+const menuByKeyboard = async (page) => {
+  const choose = (name) => page.getByRole('button', { name }).press('Enter');
+  const focusOn = (name) => page.waitForFunction((text) => document.activeElement.textContent.startsWith(text), name, { timeout: 5000 });
+  await choose('RookRita');
+  await choose('Delete my account');
+  await focusOn('Cancel');
+  await choose('Cancel');
+  await focusOn('Delete my account');
+  await choose('Download my data');
+  await focusOn('RookRita');
+  await choose('RookRita');
+  await choose('What we store');
+  await page.waitForFunction(() => document.activeElement.id === 'main');
+};
 const openMatch = (page) => page.getByRole('button', { name: 'Match', exact: true }).click();
 /** Waits until the pieces on the board stand as in `fen`, of which this is the first field. */
 const position = (page, fen) =>
@@ -142,6 +157,7 @@ const cases = [
   { name: 'Match by its tab', address: '/', data, act: openMatch, shows: 'Match board', atTop: true },
   // The name shows on every tab, but only the match hub asks the match server about it.
   ...['/', '/#library'].map((address) => ({ name: `${address} when logged in`, address, setup: loggedIn, shows: 'RookRita', never: /supabase\.co/ })),
+  { name: 'The account menu by keyboard', address: '/', setup: loggedIn, act: menuByKeyboard, shows: 'Who runs this' },
   // A tab left open over a new deploy: the file the tab asks for is gone.
   { name: 'Match tab when its file is gone', address: '/', act: openMatch, gone: /\/assets\/Match-[^/]+\.js$/, shows: 'This part of Shadowbook did not load' },
   { name: `${REVIEW} when its file is gone`, address: REVIEW, gone: /\/assets\/GameReview-[^/]+\.js$/, shows: '← Match hub' },
