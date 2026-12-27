@@ -14,7 +14,9 @@ before changing anything. Everything in the repository is English.
 - Supabase (supabase/): migrations and functions are deployed by the owner.
   Never write to the live Supabase project, and never touch functions or
   migrations there. Read-only selects with the publishable key are allowed.
-  Only the publishable key may ever appear in client code or .env; never a
+  .github/workflows/supabase.yml makes such a select on a schedule, through
+  scripts/supabase-ping.mjs, to keep the project awake; never run that script
+  against the live project yourself (its tests use a local stand-in). Only the publishable key may ever appear in client code or .env; never a
   secret or service_role key.
 
 ## External APIs

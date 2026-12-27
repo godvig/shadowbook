@@ -1,0 +1,69 @@
+# Keeps the Supabase project awake now that the match is over and nothing else calls it on a schedule.
+#
+# Supabase pauses a Free project after a week without enough "user database activity"; its docs say a few user
+# requests a day are usually enough, but not whether scheduled requests like these count. So this job reads one row
+# four times a day, and when Supabase does not answer it opens an issue: that issue is the real safeguard, because a
+# paused project means no chat or leaderboard on the match page, no confirmed Lichess login, and no retention job
+# (remove-inactive-players) either.
+#
+# GitHub disables scheduled workflows in a public repository after 60 days without activity in the repository.
+# Re-enable it under Actions (Keep Supabase awake → Enable workflow) when that happens.
+#
+# Reads with the publishable key only (src/live/config.ts), which is public in the site's code anyway.
+# The log is public: scripts/supabase-ping.mjs prints the status code and the time, never what came back.
+name: Keep Supabase awake
+
+on:
+  schedule:
+    # Four times a day, off the full hour, when GitHub's scheduler is busiest and drops runs.
+    - cron: '37 1,7,13,19 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: supabase-ping
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    # Only here: a fork must not call this project.
+    if: github.repository == 'godvig/shadowbook'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Read one row from the database
+        run: node scripts/supabase-ping.mjs
+
+      - name: Open an issue when Supabase does not answer
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title='Supabase does not answer'
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 500 --json title \
+            --jq "[.[] | select(.title == \"$title\")] | length")
+          if [ "$open" != "0" ]; then
+            echo "An issue \"$title\" is already open."
+            exit 0
+          fi
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file - <<EOF
+          The scheduled read from the Supabase project failed twice in a row: $RUN_URL
+
+          **The project may be paused.** Supabase pauses a Free project after a week of too little activity. While it is paused, the match page shows no chat or leaderboard, a Lichess login cannot be confirmed, and nobody can export or delete their data. The daily job that removes inactive accounts does not run either.
+
+          To start it again:
+          1. Open https://supabase.com/dashboard, choose the organisation and the project.
+          2. If it says the project is paused, click **Resume project** and confirm. A paused project can be resumed for up to a year; after that only its backups can be downloaded.
+          3. If it is not paused, look at https://status.supabase.com for an outage.
+          4. Run this workflow by hand (Actions → Keep Supabase awake → Run workflow) and check that it passes.
+          5. Close this issue. The next failure opens a new one.
+          EOF

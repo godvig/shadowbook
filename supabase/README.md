@@ -11,6 +11,7 @@ The games come from a file, `public/match/wcc2026.json`, written from the `games
 | `migrations/20261114020000_reactions.sql` | Reactions on messages. |
 | `migrations/20261114030000_privacy_reports_match_winner.sql` | Reports, the picks for the match winner, `match_info` with the winner, and the 3 points for it on the leaderboard. |
 | `migrations/20261114040000_retention.sql` | A daily job that removes accounts not used for three months, from 31 March 2027. |
+| `migrations/20261227000000_cron_log_cleanup.sql` | Removes the `match-sync` job, and adds a daily job that keeps seven days of pg_cron's run log. |
 | `functions/match-api` | Verifies the caller's Lichess token, then votes, posts, exports or deletes your data, or (for admins) moderates and sets the winner. Once `match_info` has a winner it takes no more votes, messages or reactions. It can also sync the games from a Lichess broadcast. `broadcast.ts` holds the pure logic, tested in `src/live/broadcast.test.ts` and `src/live/matchApi.test.ts`. |
 
 Clients never get write access: the publishable key can only read what the policies allow.
@@ -37,6 +38,24 @@ Log in with Lichess as an admin: "Moderation and result" at the bottom of the Ma
 
 The site has no controls for the games or the sync any more. Both were for the match while it was played, and what is left of them is in the database and the function:
 
-- `sync_settings` holds the broadcast and whether the sync is on. The `match-sync` job goes on calling the function, which answers "Sync is off." while `enabled` is false.
-  To stop the calls too, run `select cron.unschedule('match-sync');` in the SQL Editor.
+- `sync_settings` holds the broadcast and whether the sync is on. It is off, and the `match-sync` job that called the function every 30 seconds is gone: `…cron_log_cleanup.sql` removes it.
 - `games` is what the function wrote during the match. After correcting a game there, run `npm run match-archive` and commit the file: the site does not read the table.
+
+### Jobs in the database
+
+Two pg_cron jobs are left, both daily: `remove-inactive-players` (03:17 UTC, the retention the privacy page promises) and `cron-log-cleanup` (02:43 UTC).
+pg_cron writes a row to `cron.job_run_details` for every run of every job and never removes one; `cron-log-cleanup` deletes the rows older than seven days, as [Supabase recommends](https://supabase.com/docs/guides/cron/quickstart).
+Before it existed, `match-sync` filled that table with about 200 MB of the database's 212 (the free plan has 500 MB), until it was cleared by hand with `truncate cron.job_run_details;` on 27 December 2026.
+
+**If you start the sync again** for another event, by running the `cron.schedule('match-sync', …)` part of `…broadcast_sync.sql`, unschedule it when the event is over: `select cron.unschedule('match-sync');`.
+Turning the sync off on the site or in `sync_settings` is not enough. The job goes on calling the function every 30 seconds, the function answers "Sync is off.", and every call is one more Edge Function invocation and one more row in the run log: 2,880 a day, a week's worth kept even with the cleanup.
+
+### Keeping the project awake
+
+Supabase pauses a free project after a week with too little activity, and since the match nothing calls the database on a schedule.
+[`.github/workflows/supabase.yml`](../.github/workflows/supabase.yml) reads one row of `sync_settings` four times a day with the publishable key ([`scripts/supabase-ping.mjs`](../scripts/supabase-ping.mjs)).
+Supabase does not say whether scheduled requests count as activity, so when the read fails twice the workflow opens an issue, "Supabase does not answer", which says how to resume the project.
+
+- GitHub turns off scheduled workflows in a public repository after 60 days without activity there. Turn it on again under Actions → Keep Supabase awake → **Enable workflow**.
+- While the project is paused, the match page has no chat or leaderboard, a Lichess login cannot be confirmed, and `remove-inactive-players` does not run.
+- A paused project can be resumed from the dashboard (the project → **Resume project**) for up to a year.
