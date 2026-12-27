@@ -118,7 +118,7 @@ src/
   views/         Home → Report → Game → Debrief, and Match
   components/    Board (Lichess' Chessground)
 supabase/
-  migrations/    Postgres schema with row level security, a pg_cron job for the broadcast sync
+  migrations/    Postgres schema with row level security, pg_cron jobs for retention and the run log's cleanup
   functions/     match-api: the only write path – verifies Lichess tokens, saves votes, posts and reactions, syncs the broadcast
 ```
 
@@ -130,6 +130,12 @@ supabase/
 - **Match hub backend:** [Supabase](https://supabase.com/) – Postgres with row level security (the browser can only read,
   with plain requests to its REST API), one Edge Function as the only write path, and a pg_cron job that pulled the
   [Lichess broadcast](https://lichess.org/api#tag/broadcasts) during the match. Setup in [`supabase/README.md`](supabase/README.md).
+  Since the match the database runs two daily jobs: `remove-inactive-players`, the retention the privacy page promises,
+  and `cron-log-cleanup`, which keeps seven days of pg_cron's run log so that it cannot fill the database again.
+- **Keeping Supabase awake:** a free project is paused after a week with too little activity, so
+  [`.github/workflows/supabase.yml`](.github/workflows/supabase.yml) reads one public row four times a day with the
+  publishable key ([`scripts/supabase-ping.mjs`](scripts/supabase-ping.mjs)), and opens an issue, "Supabase does not
+  answer", when it fails. The log shows only the status code and the time.
 - **Visit counting:** [GoatCounter](https://www.goatcounter.com/), called through its documented `/count` endpoint from
   [`src/lib/counter.ts`](src/lib/counter.ts) instead of its script, so the query string (which can hold the Lichess login
   code) is never sent. No cookies; only the published site is counted, and not at all with Do Not Track on.
@@ -159,7 +165,8 @@ supabase/
 
 ```bash
 npm test           # Vitest: PGN parsing, book building, bot move selection, presets, match logic,
-                   # the match archive, chat, stats, broadcast sync, the Library's model and storage
+                   # the match archive, chat, stats, broadcast sync, the Library's model and storage,
+                   # and the Supabase keep-awake read (against a stand-in server on localhost)
 npm run typecheck
 npm run lint
 npm run build && npm run smoke   # opens the built pages in Chrome, phone width; fails when one is blank or broken
