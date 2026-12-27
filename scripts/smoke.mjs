@@ -57,6 +57,14 @@ const menuByKeyboard = async (page) => {
   await choose('What we store');
   await page.waitForFunction(() => document.activeElement.id === 'main');
 };
+/** "Download my data" from the account menu, with the connection down first when `offline`. */
+const download =
+  (offline = false) =>
+  async (page) => {
+    if (offline) await page.context().setOffline(true);
+    await page.getByRole('button', { name: 'RookRita' }).click();
+    await page.getByRole('button', { name: 'Download my data' }).click();
+  };
 const openMatch = (page) => page.getByRole('button', { name: 'Match', exact: true }).click();
 /** Waits until the pieces on the board stand as in `fen`, of which this is the first field. */
 const position = (page, fen) =>
@@ -148,6 +156,11 @@ const tryAgain = async (page) => {
 const cases = [
   ...Object.entries(BROWSERS).flatMap(([browser, setup]) => PAGES_TO_OPEN.map(([address, shows]) => ({ name: `${address} ${browser}`, address, shows, setup }))),
   { name: `${HUB} with match data`, address: HUB, shows: data.messages[0].body, data },
+  // Without `data` the match server never answers, while the site does: as when the Supabase project is paused.
+  { name: `${HUB} when the match server does not answer`, address: HUB, shows: "The chat and the leaderboard can't be shown right now. The games are all here." },
+  { name: `${HUB} when logged in and the match server does not answer`, address: HUB, setup: loggedIn, shows: /^Couldn't check your Lichess login\. The match server isn't answering right now\. Try again later\.Try again$/ },
+  { name: 'Download my data when the match server does not answer', address: '/', setup: loggedIn, act: download(), shows: "Your data was not downloaded. The match server isn't answering right now. Try again later, or write to adamenglund@godvig.com." },
+  { name: 'Download my data when the connection is down', address: '/', setup: loggedIn, act: download(true), shows: "Your data was not downloaded. The match server didn't answer. Check your connection and try again." },
   { name: `${HUB} when the games do not load`, address: HUB, gone: /\/match\/wcc2026\.json$/, shows: 'The games could not be loaded. Check your connection and try again.' },
   // A view you go to starts at its top. The hub has no heading of its own when it is not opened by its address.
   { name: 'Report from the end of the start page', address: '/', act: demoFromBelow, shows: 'Favourite lines', atTop: true },

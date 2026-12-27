@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as actions from './actions';
 import { API_URL, SUPABASE_KEY } from './config';
 import { completeLogin, forgetLogin, getToken, login, savedName, saveName } from './lichessAuth';
+import { CONTACT } from './silence';
 
 let saved: Map<string, string>;
 let asked: { url: string; init: RequestInit }[];
@@ -41,17 +42,37 @@ describe('a call to the match server', () => {
 
   it('does not claim to know what the server did when it gives no words of its own', async () => {
     answer = () => new Response('upstream error', { status: 503 });
-    await expect(actions.report(2)).rejects.toMatchObject({ status: 503, message: "Your report may not have been sent. The match server didn't answer. Try again in a while." });
+    await expect(actions.report(2)).rejects.toMatchObject({ status: 503, message: "Your report may not have been sent. The match server isn't answering right now. Try again later." });
   });
 
-  it("never passes on the browser's own error text", async () => {
+  it("never passes on the browser's own error text, and asks to check the connection when nothing answers", async () => {
     answer = offline;
     await expect(actions.deleteMe()).rejects.toMatchObject({ status: 0, message: "Your account may not have been deleted. The match server didn't answer. Check your connection and try again." });
   });
 
+  describe("when only the match server is silent: the site's own server answers, as when the project is paused", () => {
+    beforeEach(() => {
+      vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+        asked.push({ url, init });
+        if (url === API_URL) throw new TypeError('Failed to fetch');
+        return new Response(null);
+      });
+    });
+
+    it('says the server is not answering, not that the connection is bad', async () => {
+      await expect(actions.whoami()).rejects.toMatchObject({ status: 0, message: "Couldn't check your Lichess login. The match server isn't answering right now. Try again later." });
+      expect(asked.map((a) => [a.url, a.init.method])).toEqual([[API_URL, 'POST'], ['/', 'HEAD']]);
+    });
+
+    it('says where to write instead, for your data', async () => {
+      await expect(actions.myData()).rejects.toMatchObject({ status: 0, message: `Your data was not downloaded. The match server isn't answering right now. Try again later, or write to ${CONTACT}.` });
+      await expect(actions.deleteMe()).rejects.toMatchObject({ status: 0, message: `Your account may not have been deleted. The match server isn't answering right now. Try again later, or write to ${CONTACT}.` });
+    });
+  });
+
   it('does not take half an answer for a whole one', async () => {
     answer = () => new Response('{"id":"rookr', { status: 200 });
-    await expect(actions.whoami()).rejects.toMatchObject({ status: 0, message: "Couldn't check your Lichess login. The match server didn't answer. Check your connection and try again." });
+    await expect(actions.whoami()).rejects.toMatchObject({ status: 0, message: "Couldn't check your Lichess login. The match server isn't answering right now. Try again later." });
   });
 
   it('is an expired login when there is none in this browser any more, and nothing is sent', async () => {
