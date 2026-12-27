@@ -36,6 +36,8 @@ const GameReview = lazy(reloadOnce(() => import('./GameReview')));
 /** The match was planned for this many games. The last one was not needed. */
 const PLANNED = 14;
 const NO_GAMES: LiveGame[] = [];
+/** Where the chat and the leaderboard would be, when the match server does not answer. The games are in the site's own files. */
+const SERVER_SILENT = "The chat and the leaderboard can't be shown right now. The games are all here.";
 const PAWN =
   'M-50,0 L-50,-12 Q-50,-18 -44,-18 L44,-18 Q50,-18 50,-12 L50,0 Z M-34,-18 C-30,-50 -22,-74 -14,-96 L14,-96 C22,-74 30,-50 34,-18 Z M-30,-100 Q-30,-108 -22,-108 L22,-108 Q30,-108 30,-100 Q30,-94 22,-94 L-22,-94 Q-30,-94 -30,-100 Z M-12,-108 L12,-108 L10,-116 L-10,-116 Z M-24,-132 a24,24 0 1,0 48,0 a24,24 0 1,0 -48,0 Z';
 
@@ -84,10 +86,12 @@ export function Match({
     };
   }, [attempt]);
 
-  // The chat and the leaderboard come from the match server, once the games are here. Without an answer they are left out.
+  // The chat and the leaderboard come from the match server, once the games are here. Without an answer a line says so.
   const [messages, setMessages] = useState<Message[]>([]);
   const [reactions, setReactions] = useState<Reaction[]>([]);
   const [leaders, setLeaders] = useState<api.Leader[]>([]);
+  /** The match server did not answer the first reading. */
+  const [unread, setUnread] = useState(false);
   const [chatNotice, setChatNotice] = useState('');
   const readServer = useCallback(
     () => Promise.all([api.loadLeaderboard().then(setLeaders), api.loadMessages().then(setMessages), api.loadReactions().then(setReactions)]),
@@ -100,7 +104,7 @@ export function Match({
     );
   }, [readServer]);
   useEffect(() => {
-    if (archive) readServer().catch(() => {});
+    if (archive) readServer().then(() => setUnread(false), () => setUnread(true));
   }, [archive, readServer]);
   // A deleted account takes its points and messages with it.
   useEffect(() => {
@@ -346,6 +350,11 @@ export function Match({
             <MatchBoard area={board} games={games} game={onBoard} asked={shown?.ply ?? null} onShow={(id, ply) => setShown({ id, ply })} reviewLink={reviewLink} />
             <div className="lv-beside">
               <Openings games={games} />
+              {unread && leaders.length === 0 && messages.length === 0 && (
+                <p className="lv-card lv-muted" role="status">
+                  {SERVER_SILENT}
+                </p>
+              )}
               {leaders.length > 0 && <Leaderboard leaders={leaders} />}
               {messages.length > 0 && (
                 <Chat

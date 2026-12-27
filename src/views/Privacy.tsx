@@ -1,4 +1,5 @@
 // Privacy notice for Shadowbook and its match hub. Plain language; it describes what the code actually does.
+import { CONTACT } from '../live/silence';
 
 export function Privacy({ onBack }: { onBack: () => void }) {
   return (
@@ -29,7 +30,7 @@ export function Privacy({ onBack }: { onBack: () => void }) {
       <h2>Who runs this</h2>
       <p>
         Shadowbook is an open source project by Adam Englund. Questions and data requests:{' '}
-        <a href="mailto:adamenglund@godvig.com">adamenglund@godvig.com</a>, or{' '}
+        <a href={`mailto:${CONTACT}`}>{CONTACT}</a>, or{' '}
         <a href="https://github.com/godvig/shadowbook/issues">open an issue on GitHub</a>.
       </p>
 
