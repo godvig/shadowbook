@@ -8,6 +8,7 @@ import { START_FEN, playUci, ucisToSanLine } from '../lib/chess';
 import { clampElo, MAIA_ELO_MAX, MAIA_ELO_MIN } from '../lib/maia';
 import { ratingFor, withTimeClasses, type Opponent } from '../lib/opponent';
 import { gameAgainst, moveToContinue, type SavedGame } from '../lib/savedGame';
+import { noGamesAhead } from '../lib/surprise';
 import type { Color, TimeClass } from '../lib/types';
 import { loadYourElo, saveYourElo } from '../lib/storage';
 import { ShareBot } from '../components/ShareBot';
@@ -103,6 +104,8 @@ export function Report({
   const afterD4 = afterMoves('d4');
   const eloOptions = Array.from({ length: (MAIA_ELO_MAX - MAIA_ELO_MIN) / 50 + 1 }, (_, i) => MAIA_ELO_MIN + i * 50);
   const preset = opponent.preset;
+  // Not for "Random": which colour the bot gets is not known yet.
+  const noGames = useBook && you !== 'random' ? noGamesAhead(book, you === 'w' ? 'b' : 'w', elo) : null;
 
   return (
     <div className="report">
@@ -247,6 +250,7 @@ export function Report({
             <input type="checkbox" checked={useBook} onChange={(e) => setUseBook(e.target.checked)} />
             Play their openings from their games
           </label>
+          <div role="status">{noGames && <p className="notice m-0 mt-3">{noGames}</p>}</div>
           <button
             className={`btn wide mt-4${leftAt === null ? ' primary' : ''}`}
             onClick={() => onStart({ you: you === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : you, elo, yourElo, useBook })}

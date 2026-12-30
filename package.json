@@ -14,6 +14,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "presets": "node scripts/build-presets.mjs",
+    "og-image": "node scripts/og-image.mjs",
     "match-pages": "node scripts/match-pages.mjs",
     "match-archive": "node --no-warnings scripts/build-match-archive.mjs",
     "smoke": "node scripts/smoke.mjs",

@@ -5,6 +5,7 @@ import { bookMoves, scorePct } from '../lib/book';
 import { playUci } from '../lib/chess';
 import { costlyMoves, reviewGame, suggestBetter } from '../lib/review';
 import type { Opponent } from '../lib/opponent';
+import { noGamesBehind, surprisePly } from '../lib/surprise';
 import { BetterMove } from '../rep/BetterMove';
 import { loadLibrary, type Stored } from '../rep/db';
 import { utcDay } from '../rep/model/today';
@@ -59,11 +60,8 @@ export function Debrief({
     for (let i = (exitPly < 0 ? sources.length : exitPly) - 1; i >= 0; i--) if (sources[i] === 'book') return i;
     return -1;
   })();
-  const surprisePly = sources.findIndex((s, i) => {
-    if (s !== 'you' || !settings.useBook) return false;
-    // You surprised them if the position after your move never occurred in their games.
-    return i + 1 < fens.length && bookMoves(opponent.book, bot, fens[i + 1]).length === 0 && (exitPly < 0 || i < exitPly);
-  });
+  const surprise = surprisePly(opponent.book, bot, fens, sources);
+  const noGames = noGamesBehind(opponent.book, bot, settings.elo);
 
   useEffect(() => {
     let alive = true;
@@ -123,15 +121,16 @@ export function Debrief({
         <div className="card">
           <p className="eyebrow">The opening</p>
           {!settings.useBook && <p>Their openings were switched off this game.</p>}
-          {settings.useBook && surprisePly >= 0 && (
+          {settings.useBook && noGames && <p>{noGames}</p>}
+          {settings.useBook && surprise !== null && (
             <div className="line-item" style={{ borderTop: 0 }}>
               <span className="tag blue">You</span>
               <span className="grow">
-                <b>{moveLabel(surprisePly)}</b> took them out of their games – they had never faced it. A good surprise weapon if it holds up.
+                <b>{moveLabel(surprise)}</b> took them out of their games – they had never faced it. A good surprise weapon if it holds up.
               </span>
             </div>
           )}
-          {settings.useBook && exitPly >= 0 && (
+          {settings.useBook && !noGames && exitPly >= 0 && (
             <div className="line-item">
               <span className="tag coral">Them</span>
               <span className="grow">
@@ -147,7 +146,7 @@ export function Debrief({
               </span>
             </div>
           )}
-          {settings.useBook && exitPly < 0 && <p>The whole game stayed inside their real games.</p>}
+          {settings.useBook && !noGames && exitPly < 0 && <p>The whole game stayed inside their real games.</p>}
           {lastBookPly >= 0 && (() => {
             const fen = fens[lastBookPly];
             const options = bookMoves(opponent.book, bot, fen);

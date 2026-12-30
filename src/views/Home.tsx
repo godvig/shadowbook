@@ -25,6 +25,8 @@ export function Home({ onScouted, onLibrary }: { onScouted: (o: Opponent) => voi
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState('');
   const [error, setError] = useState('');
+  // A ready-made opponent that could not be read: said beside their button, not under the form's own.
+  const [famousError, setFamousError] = useState<{ who: string; text: string } | null>(null);
   // Sending the form without a username: said beside the field instead of greying out the button.
   const [missing, setMissing] = useState(false);
   const userField = useRef<HTMLInputElement>(null);
@@ -44,21 +46,23 @@ export function Home({ onScouted, onLibrary }: { onScouted: (o: Opponent) => voi
     return () => abort.current?.abort();
   }, []);
 
-  async function open(from: string, read: (opts: ScoutOptions) => Promise<Opponent>) {
+  async function open(read: (opts: ScoutOptions) => Promise<Opponent>, onFailed: (e: unknown) => void) {
     setBusy(true);
     setError('');
+    setFamousError(null);
     const { signal } = (abort.current = new AbortController());
     try {
       const opponent = await read({ onProgress: setProgress, signal });
       if (!signal.aborted) onScouted(opponent);
     } catch (e) {
-      if (!signal.aborted) setError(whyNotRead(e, from));
+      if (!signal.aborted) onFailed(e);
     } finally {
       setBusy(false);
       setProgress('');
     }
   }
-  const run = (s: 'chess.com' | 'lichess', name: string) => open(s, (opts) => scout(s, name.trim(), opts));
+  const run = (s: 'chess.com' | 'lichess', name: string) => open((opts) => scout(s, name.trim(), opts), (e) => setError(whyNotRead(e, s)));
+  const meetFamous = (who: string) => open((opts) => readOpponent(who, opts), (e) => setFamousError({ who, text: whyNotRead(e) }));
 
   return (
     <>
@@ -128,11 +132,19 @@ export function Home({ onScouted, onLibrary }: { onScouted: (o: Opponent) => voi
             <div className="row small mt-4">
               <span className="muted">No one in mind?</span>
               {FAMOUS.map(({ who, label }) => (
-                <button key={who} type="button" className="btn small" disabled={busy} onClick={() => open(who, (opts) => readOpponent(who, opts))}>
+                <button key={who} type="button" className="btn small" disabled={busy} onClick={() => meetFamous(who)}>
                   {label}
                 </button>
               ))}
             </div>
+            {famousError && (
+              <div className="notice error row mt-3" role="alert">
+                <span>{famousError.text}</span>
+                <button type="button" className="btn small" onClick={() => meetFamous(famousError.who)}>
+                  Try again
+                </button>
+              </div>
+            )}
             <p className="small muted m-0 mt-3">
               Have a PGN export instead? <PgnUpload className="text-link" wanted={username} onOpened={onScouted} onError={setError} />
             </p>
