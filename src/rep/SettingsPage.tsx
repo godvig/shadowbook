@@ -116,7 +116,7 @@ export function SettingsPage(props: {
               onChange={async (e) => {
                 const f = e.target.files?.[0];
                 e.target.value = '';
-                const said = f && (await restoreFile(f, props.decks.length, props.onRestore));
+                const said = f && (await restoreFile(f, props.decks, props.onRestore));
                 if (said) setNote(said);
               }}
             />
@@ -132,9 +132,9 @@ export function SettingsPage(props: {
       {props.decks.length > 0 && (
         <section className="card settings-card settings-danger">
           <h2>Reset progress</h2>
-          <p className="muted small">Choose an opening: its moves become new again, to be learned from the start. The opening and its moves stay. You are asked to confirm first.</p>
+          <p className="muted small">Choose an opening or a practice deck: its moves become new again, to be learned from the start. The moves stay. You are asked to confirm first.</p>
           <div className="row">
-            <select className="input" value={resetId} onChange={(e) => setResetId(e.target.value)} aria-label="Opening to reset">
+            <select className="input" value={resetId} onChange={(e) => setResetId(e.target.value)} aria-label="Opening or practice deck to reset">
               {props.decks.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.name}

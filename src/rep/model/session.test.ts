@@ -60,7 +60,7 @@ function session(o: { color?: Color; lines?: string[][]; states?: Record<string,
   let all = cards.map((c) => as([c], c.id, 'learned')[0]);
   for (const [san, st] of Object.entries(o.states ?? {})) all = as(all, idOf(edges, color, san), st);
   const map = new Map(all.map((c) => [c.id, c]));
-  const items = o.mode === 'positions' ? positionsFor(deckDrills(deck, edges, map).filter((d) => o.states?.[edges.find((e) => e.from === d.key && e.mine && e.rank === 0)!.san]), () => color, { [deck.id]: edges }) : linesFor(deck, edges, Object.fromEntries(map), now);
+  const items = o.mode === 'positions' ? positionsFor(deckDrills(deck, edges, map).filter((d) => o.states?.[edges.find((e) => e.from === d.key && e.mine && e.rank === 0)!.san]), { [deck.id]: edges }) : linesFor(deck, edges, Object.fromEntries(map), now);
   const s = startSession(o.mode ?? 'lines', items, { [deck.id]: edges }, { now, cards: all, newLeft: o.newLeft ?? 20, pause: o.pause ?? false });
   return { s: settle(s), deck, edges, all };
 }
@@ -232,7 +232,7 @@ describe('practice', () => {
     const { deck, edges, all } = session({ states: { Bc4: 'learned' } });
     const map = new Map(all.map((c) => [c.id, c]));
     const drill = deckDrills(deck, edges, map).find((d) => d.moves[0] === 'f1c4')!;
-    const items = positionsFor([drill], () => 'w', { [deck.id]: edges });
+    const items = positionsFor([drill], { [deck.id]: edges });
     expect(startSession('positions', items, { [deck.id]: edges }, { now, cards: all, newLeft: 0, pause: false }).phase).toBe('done');
     const s = startSession('positions', items, { [deck.id]: edges }, { now, cards: all, newLeft: 0, pause: false, practice: true });
     expect(s.phase).toBe('ask');

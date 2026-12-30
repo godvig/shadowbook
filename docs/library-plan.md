@@ -411,6 +411,27 @@ Tests (reducer): each grading rule above, once-per-session, off-book choices, al
 
 ---
 
+### Practice decks
+
+Added 2026-12-30, after the phases above. A practice deck holds positions to drill, from PGN files, one line per game.
+Only the last move of each game is asked.
+
+- **Not the book.** The moves before the asked one are what was played, mistakes included. `isBook` and `bookDecks` in
+  `model/deck.ts` are the one place that says which decks are the user's book. A practice deck has `kind: 'practice'`
+  and no `color`, so a comparison with a colour leaves it out as well.
+- **Only the asked moves are stored.** Each is one edge, with the way there in `path` (UCI from the start position), the
+  line's name in `label`, and its note, sign and arrows. The moves of `path` are not edges, so the deck has no move tree.
+- **Cards** follow the same rule as elsewhere (`cardId`), with the side to move as the colour. An opening with the same
+  position and main move shares the card. Two asked moves in one position share one card, and both count as right.
+- **Import** (`model/practice.ts`): a line is the same line when its position and move are. A game is left out when it
+  starts from another position, has no moves, or has a main line that cannot be read to its end.
+- **Training** is Positions only, from the side to move. A new card is asked at once, since the position is one the user
+  has met. The name, the note and the engine's move come after the answer, and no move can be added.
+- **Export** writes one game per line, marked `[ShadowbookDeck "practice"]`. Imports that make openings refuse a file with
+  that mark.
+
+---
+
 ## 6. Design rules
 
 - Clean and quiet. One primary button per view. No decoration that does not carry information.

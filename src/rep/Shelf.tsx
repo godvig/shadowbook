@@ -2,14 +2,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Today } from './model/today';
 import { TodayBox } from './TodayBox';
-import type { Deck } from './model/types';
+import { countDecks } from './model/deck';
+import type { BookDeck, PracticeDeck } from './model/types';
 import { MiniBoard } from './MiniBoard';
 import { sourceLabel } from './DeckView';
 import type { Starter } from './starters';
 import { scrollBehavior } from '../lib/motion';
 
 export interface DeckInfo {
-  deck: Deck;
+  deck: BookDeck;
   /** Cards of the deck at or after its start move. */
   total: number;
   learned: number;
@@ -22,11 +23,21 @@ export interface DeckInfo {
   signature: string;
 }
 
-const colorName = (c: Deck['color']) => (c === 'w' ? 'White' : 'Black');
+export interface PracticeInfo {
+  deck: PracticeDeck;
+  lines: number;
+  review: number;
+  learn: number;
+  due: number;
+}
+
+const colorName = (c: BookDeck['color']) => (c === 'w' ? 'White' : 'Black');
 const STEP = 3;
 
 export function Shelf(props: {
+  /** The openings. */
   decks: DeckInfo[];
+  practice: PracticeInfo[];
   /** Positions in the library, each counted once. */
   moves: number;
   today: Today;
@@ -49,12 +60,12 @@ export function Shelf(props: {
   const [filter, setFilter] = useState<'all' | 'w' | 'b'>('all');
   const [shown, setShown] = useState(STEP * 2);
   const ordered = useMemo(() => {
-    const recent = (d: Deck) => d.lastTrainedAt ?? '';
+    const recent = (d: BookDeck) => d.lastTrainedAt ?? '';
     return props.decks
       .filter((d) => filter === 'all' || d.deck.color === filter)
       .sort((a, b) => b.due - a.due || recent(b.deck).localeCompare(recent(a.deck)) || b.deck.updatedAt.localeCompare(a.deck.updatedAt));
   }, [props.decks, filter]);
-  const empty = props.decks.length === 0;
+  const empty = !props.decks.length && !props.practice.length;
 
   return (
     <div className="shelf">
@@ -63,7 +74,7 @@ export function Shelf(props: {
           <h1>Your library</h1>
           {!empty && (
             <p className="muted">
-              {props.decks.length} opening{props.decks.length === 1 ? '' : 's'} · {props.moves} move{props.moves === 1 ? '' : 's'}
+              {countDecks([...props.decks, ...props.practice].map((d) => d.deck))} · {props.moves} move{props.moves === 1 ? '' : 's'}
             </p>
           )}
         </div>
@@ -95,7 +106,7 @@ export function Shelf(props: {
         </p>
       )}
 
-      {empty ? (
+      {!props.decks.length ? (
         <div className="card shelf-welcome">
           <h2>Start your library</h2>
           <p>Your library holds the openings you play and brings each of your moves back just before you would forget it.</p>
@@ -153,6 +164,8 @@ export function Shelf(props: {
         </>
       )}
 
+      {props.practice.length > 0 && <Practice decks={props.practice} onTrain={props.onTrain} onOpen={props.onOpen} />}
+
       <Starters starters={props.starters} onAdd={props.onAddStarter} onPreview={props.onPreviewStarter} onOpen={props.onOpen} />
 
       {!empty && (
@@ -172,6 +185,33 @@ export function Shelf(props: {
         </p>
       )}
     </div>
+  );
+}
+
+/** Practice decks have a heading of their own: they are positions to drill, not openings you play. */
+function Practice({ decks, onTrain, onOpen }: { decks: PracticeInfo[]; onTrain(id: string): void; onOpen(id: string): void }) {
+  return (
+    <section className="shelf-practice" aria-labelledby="practice-title">
+      <h2 id="practice-title">Practice</h2>
+      <ul className="shelf-grid">
+        {decks.map((d) => (
+          <li key={d.deck.id} className="card deck-card">
+            <h3>{d.deck.name}</h3>
+            <p className="small">
+              {d.lines} line{d.lines === 1 ? '' : 's'} · <b>{d.review}</b> to review · {d.learn} to learn
+            </p>
+            <div className="row">
+              <button className={`btn small${d.due ? ' primary' : ''}`} disabled={!d.due} onClick={() => onTrain(d.deck.id)} aria-label={`Train ${d.deck.name}`}>
+                Train
+              </button>
+              <button className="btn small" onClick={() => onOpen(d.deck.id)} aria-label={`Open ${d.deck.name}`}>
+                Open
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

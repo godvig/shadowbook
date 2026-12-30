@@ -38,6 +38,13 @@ export function ownPositions(lines: Edge[][], color: Color): Map<string, { move:
   return out;
 }
 
+/** The same for a practice deck: the position before each of its moves, reached as it was played. */
+export function practicePositions(edges: Iterable<Edge>): Map<string, { move: number; path: string[] }> {
+  const out = new Map<string, { move: number; path: string[] }>();
+  for (const [key, [first]] of childrenOf(edges)) if (first.path) out.set(key, { move: Math.floor(first.path.length / 2) + 1, path: first.path });
+  return out;
+}
+
 /** The selected path, then the main moves after it until the line ends or comes back to a position. */
 export function lineThrough(edges: Iterable<Edge>, path: string[]): { moves: Edge[]; repeats: boolean } {
   const kids = childrenOf(edges);

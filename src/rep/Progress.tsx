@@ -8,6 +8,7 @@ import * as db from './db';
 import { MiniBoard } from './MiniBoard';
 import type { Drill } from './model/cards';
 import { cardStates, countsForRetention, forecast, localDay, mostMissed, retention, reviewsOn, streak, type Day } from './model/stats';
+import { practiceDecks } from './model/deck';
 import type { Card, Deck, Review } from './model/types';
 
 const pct = (x: number) => `${Math.round(100 * x)}%`;
@@ -165,12 +166,12 @@ export function Progress(props: {
       </section>
 
       <section className="card progress-card">
-        <h2>Openings</h2>
+        <h2>{practiceDecks(props.decks).length ? 'Openings and practice decks' : 'Openings'}</h2>
         <div className="progress-table-wrap">
           <table className="progress-table">
             <thead>
               <tr>
-                <th scope="col">Opening</th>
+                <th scope="col">Name</th>
                 <th scope="col">Moves</th>
                 <th scope="col">New</th>
                 <th scope="col">Learning</th>

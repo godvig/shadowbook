@@ -21,12 +21,10 @@ export type DeckSource =
   /** `opening` is the family the deck was grouped by ("Sicilian Defense", or "" for the other lines). */
   | { kind: 'games'; site: 'chesscom' | 'lichess'; username: string; builtAt: string; opening: string };
 
-export interface Deck {
+interface DeckFields {
   id: string;
   /** Chapter name, else opening name; editable. */
   name: string;
-  /** The side the user plays. */
-  color: Color;
   source: DeckSource;
   /** 1..10: first full move the user plays in training. */
   startMove: number;
@@ -36,6 +34,24 @@ export interface Deck {
   updatedAt: string;
   lastTrainedAt?: string;
 }
+
+/** An opening: moves for both sides, and the side the user plays. */
+export interface BookDeck extends DeckFields {
+  kind?: undefined;
+  color: Color;
+}
+
+/**
+ * Positions to drill, from any opening and for either side, so it has no colour of its own. It holds one edge per
+ * position and move to find, and nothing of the way there but `path`: those moves were played, not recommended.
+ * It is never part of the user's book (see isBook in deck.ts).
+ */
+export interface PracticeDeck extends DeckFields {
+  kind: 'practice';
+  color?: undefined;
+}
+
+export type Deck = BookDeck | PracticeDeck;
 
 /** One move in one deck. Key: [deckId, from, uci]. */
 export interface Edge {
@@ -48,7 +64,7 @@ export interface Edge {
   to: string;
   /** Full FEN after the move, for display. */
   toFen: string;
-  /** Moved by deck.color. */
+  /** Moved by deck.color. Always true in a practice deck. */
   mine: boolean;
   /** Order among moves from `from` in this deck; 0 = main. */
   rank: number;
@@ -58,6 +74,10 @@ export interface Edge {
   shapes?: Shape[];
   /** Other NAGs, kept only so export round-trips. */
   nags?: number[];
+  /** Practice decks only: the moves (UCI) from the start position to `from`, as they were played. */
+  path?: string[];
+  /** Practice decks only: the name of the line. */
+  label?: string;
 }
 
 /** A fact to remember: "in this position I play this move". */

@@ -7,7 +7,7 @@
 import { Chess } from 'chess.js';
 import { fenKey, playUci, START_FEN } from '../../lib/chess';
 import type { Game } from '../../lib/types';
-import { ownMoveIndex } from './deck';
+import { bookDecks, ownMoveIndex } from './deck';
 import type { Color, Deck, Edge } from './types';
 
 export const HABIT = {
@@ -80,7 +80,8 @@ export interface Insights {
 
 export function analyse(games: Game[], username: string, decks: Deck[], edges: Edge[]): Insights {
   const index = ownMoveIndex(decks, edges);
-  const has = { w: decks.some((d) => d.color === 'w'), b: decks.some((d) => d.color === 'b') };
+  const book = bookDecks(decks);
+  const has = { w: book.some((d) => d.color === 'w'), b: book.some((d) => d.color === 'b') };
   const left = new Map<string, LeftBook & { byMove: Map<string, { san: string; games: number }> }>();
   const moves = new Map<string, { spot: Spot; byMove: Map<string, { san: string; after: string; games: number; points: number; last: number; path: string[] }> }>();
   let used = 0;

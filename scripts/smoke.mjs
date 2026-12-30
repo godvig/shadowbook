@@ -7,6 +7,7 @@
 // No request leaves this machine. The match database answers only in the cases with `data`, from smoke-fixture.json:
 // a chat with invented usernames. The games are in the build, so the hub has to show them without the database too.
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 import { PAGES, RETIRED } from './match-pages.mjs';
@@ -78,10 +79,14 @@ const position = (page, fen) =>
     const ranks = [8, 7, 6, 5, 4, 3, 2, 1].map((rank) => [...'abcdefgh'].map((file) => on[file + rank] ?? 1).join(''));
     return ranks.join('/').replace(/1+/g, (empty) => empty.length) === want;
   }, fen);
-/** Clicks two squares of the board, seen from White. */
+/** Clicks two squares of the board, from the side it is seen from. */
 const move = async (page, ...squares) => {
   const { x, y, width } = await page.locator('cg-board').boundingBox();
-  for (const [file, rank] of squares) await page.mouse.click(x + (('abcdefgh'.indexOf(file) + 0.5) * width) / 8, y + ((8.5 - rank) * width) / 8);
+  const turned = await page.locator('.orientation-black').count();
+  for (const [file, rank] of squares) {
+    const [across, down] = ['abcdefgh'.indexOf(file), 8 - rank].map((n) => (turned ? 7 - n : n));
+    await page.mouse.click(x + ((across + 0.5) * width) / 8, y + ((down + 0.5) * width) / 8);
+  }
 };
 const ONE_MOVE = 'rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR';
 const TWO_MOVES = 'rnbqkbnr/pp1p1ppp/4p3/2p5/4P3/5N2/PPPP1PPP/RNBQKB1R';
@@ -187,6 +192,37 @@ const famousAgain = async (page) => {
   if ((await page.getByRole('alert').count()) !== 1) throw new Error('says it in more than one place');
   await error.getByRole('button', { name: 'Try again' }).click();
 };
+/** A practice deck from a file: refused as openings, then imported, and a position answered as White and one as Black. */
+const PRACTICE = fileURLToPath(new URL('../src/rep/model/__fixtures__/practice.pgn', import.meta.url));
+const practise = async (page) => {
+  const dialog = page.getByRole('dialog');
+  await page.getByRole('button', { name: '+ Add' }).click();
+  await dialog.getByRole('button', { name: 'Paste PGN' }).click();
+  await dialog.getByLabel('PGN', { exact: true }).fill('[Event "?"]\n[ShadowbookDeck "practice"]\n\n1. e4 e5 *');
+  await dialog.getByRole('button', { name: 'Import', exact: true }).click();
+  await dialog.getByText('This file is a practice deck. Import it under Import a practice deck, or its moves become openings in your book.').waitFor();
+  await dialog.getByRole('button', { name: '← All ways to add' }).click();
+  await dialog.getByRole('button', { name: 'Import a practice deck' }).click();
+  await dialog.locator('input[type=file]').setInputFiles(PRACTICE);
+  // The name is filled in from the file, once it has been read.
+  await dialog.locator('input[value=practice]').waitFor();
+  await dialog.getByRole('button', { name: 'Import', exact: true }).click();
+  await dialog.getByText('Added 6 lines to “practice”: 3 as White, 3 as Black.').waitFor();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('heading', { name: 'Practice', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Train practice' }).click();
+  const asked = async (side, line, ...squares) => {
+    await page.locator(`.orientation-${side}`).waitFor();
+    await page.getByText('Your move.', { exact: true }).waitFor();
+    if (await page.getByText(line).count()) throw new Error(`says "${line}" before the answer`);
+    await move(page, ...squares);
+    await page.getByText(line).waitFor();
+    await page.getByRole('button', { name: 'Continue' }).click();
+  };
+  await asked('white', 'Attack the pawn', 'g1', 'f3');
+  await asked('black', 'Develop with tempo', 'g8', 'f6');
+  await page.locator('.orientation-white').waitFor();
+};
 const cases = [
   ...Object.entries(BROWSERS).flatMap(([browser, setup]) => PAGES_TO_OPEN.map(([address, shows]) => ({ name: `${address} ${browser}`, address, shows, setup }))),
   { name: `${HUB} with match data`, address: HUB, shows: data.messages[0].body, data },
@@ -204,6 +240,7 @@ const cases = [
   { name: 'A game after a reload, and after Back and Forward', address: '/#play/demo', act: playAndReload, shows: 'Your move' },
   { name: 'A report after "Another player" and Forward', address: '/', act: anotherPlayer, shows: 'Favourite lines' },
   { name: 'The Library when a bot asked for before it comes late', address: HUB, act: goOnMeanwhile, shows: 'Your library' },
+  { name: 'A practice deck from a file, trained from both sides', address: '/#library', act: practise, shows: 'Your move.' },
   { name: 'Match by its tab', address: '/', data, act: openMatch, shows: 'Match board', atTop: true },
   // The name shows on every tab, but only the match hub asks the match server about it.
   ...['/', '/#library'].map((address) => ({ name: `${address} when logged in`, address, setup: loggedIn, shows: 'RookRita', never: /supabase\.co/ })),

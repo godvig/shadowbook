@@ -75,7 +75,7 @@
 @media (min-width: 640px) { .shelf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 960px) { .shelf-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .deck-card { display: flex; flex-direction: column; gap: 6px; padding: 16px; }
-.deck-card h2 { margin: 0; font-size: var(--text-h3); }
+.deck-card h2, .deck-card h3 { margin: 0; font-size: var(--text-h3); overflow-wrap: anywhere; }
 .deck-card p { margin: 0; }
 .deck-card .eyebrow { margin: 4px 0 0; }
 .deck-card .row { margin-top: auto; padding-top: 8px; }
@@ -296,3 +296,15 @@ body[data-view="library"] .about-spar { display: none; }
 .rep-addline-new { display: flex; flex-wrap: wrap; gap: 8px; }
 .rep-addline-new input { flex: 1 1 240px; min-height: 44px; padding: 0 12px; border-radius: var(--radius-control); border: 1px solid var(--field-border); background: var(--bg); color: var(--text); font: inherit; }
 .backup-nudge { margin: 0 0 18px; color: var(--muted); }
+
+/* Practice decks: their row on the shelf, their page and their import. */
+.shelf-practice { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--line); }
+.shelf-practice > h2 { margin: 0 0 14px; font-size: var(--text-h2); }
+.practice-view .card h2 { margin: 0 0 4px; }
+.practice-lines { list-style: none; margin: 0; padding: 0; }
+.practice-lines li { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.practice-lines li > div { min-width: 0; overflow-wrap: anywhere; }
+.practice-lines p { margin: 0 0 4px; }
+.practice-import { align-items: flex-end; }
+.practice-import label { display: grid; gap: 4px; flex: 1 1 220px; }
+.practice-import input { min-height: 44px; box-sizing: border-box; width: 100%; background: var(--panel-2); color: var(--text); border: 1px solid var(--field-border); border-radius: var(--radius-control); padding: 0 12px; font: inherit; }

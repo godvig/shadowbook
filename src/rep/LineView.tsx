@@ -4,11 +4,11 @@
 import { cardId } from './model/cards';
 import { childrenOf } from './model/deck';
 import { lineThrough } from './model/lines';
-import type { Card, Deck, Edge } from './model/types';
+import type { BookDeck, Card, Edge } from './model/types';
 import { CardDot, GlyphMark } from './marks';
 import { moveNumber } from './tree';
 
-export function LineView({ deck, edges, cards, path, onOpen }: { deck: Pick<Deck, 'color'>; edges: Edge[]; cards: Map<string, Card>; path: string[]; onOpen(line: string[]): void }) {
+export function LineView({ deck, edges, cards, path, onOpen }: { deck: Pick<BookDeck, 'color'>; edges: Edge[]; cards: Map<string, Card>; path: string[]; onOpen(line: string[]): void }) {
   const kids = childrenOf(edges);
   const { moves, repeats } = lineThrough(edges, path);
   const now = new Date();

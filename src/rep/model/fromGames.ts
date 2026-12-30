@@ -6,11 +6,11 @@ import { Chess } from 'chess.js';
 import { fenKey, playUci, START_FEN } from '../../lib/chess';
 import type { Game, TimeClass } from '../../lib/types';
 import { syncCards } from './cards';
-import { newDeck, START_KEY, turnOf } from './deck';
+import { bookDecks, newDeck, START_KEY, turnOf } from './deck';
 import { mergeEdges, type MainDiffers } from './importer';
 import type { OpeningMap } from './openings';
 import type { ParsedEdge } from './pgn';
-import type { Color, Deck, Edge, LibraryData } from './types';
+import type { BookDeck, Color, Edge, LibraryData } from './types';
 
 export const LIMITS = {
   /** Own moves besides the most played one: at least this share of the games from the position, and this many games. */
@@ -228,7 +228,7 @@ function againstThem(opening: string, list: { theirs: boolean }[], color: Color)
 
 export interface PlannedDeck {
   built: BuiltDeck;
-  deck: Deck;
+  deck: BookDeck;
   /** False when it updates a deck built before from the same games source and opening. */
   isNew: boolean;
   edges: Edge[];
@@ -242,7 +242,7 @@ export function planBuild(lib: LibraryData, built: BuiltDeck[], src: { site: Gam
   const username = src.username.trim();
   return built.map((b, i) => {
     const source = { kind: 'games' as const, site: src.site, username, builtAt: now.toISOString(), opening: b.opening };
-    const existing = lib.decks.find(
+    const existing = bookDecks(lib.decks).find(
       (d) => d.color === b.color && d.source.kind === 'games' && d.source.site === src.site && d.source.username.toLowerCase() === username.toLowerCase() && d.source.opening === b.opening,
     );
     if (!existing) {

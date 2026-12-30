@@ -13,3 +13,7 @@ Synthetic test data for the Library PGN parser. All names, comments and lines ar
 - `backup-before-part-a.json` is a Library backup written by the code as it was before the Part A wording change
   (commit c6504fd): two starter openings, some moves learned and missed, 25 reviews and changed settings. Invented
   data only. It checks that a backup made then still restores whole.
+- `practice.pgn` is a file for a practice deck, with invented games: three lines asked as White and three as Black. Two
+  lines with different sides share their first moves, "Attack the pawn" asks a move that others only pass through, and
+  two lines ask the same position. One game has variations. Three are left out: one from a FEN, one without moves and
+  one with an illegal move. The smoke test imports it too.

@@ -1,9 +1,9 @@
 // PGN in and out for decks. Reads what Lichess studies export (several comment blocks per move, signs as move
 // suffixes, [%cal]/[%csl] shapes, clocks) as well as hand-written PGN, and never throws on junk.
 import { Chess } from 'chess.js';
-import { fenKey, START_FEN } from '../../lib/chess';
+import { fenKey, START_FEN, ucisToSanLine } from '../../lib/chess';
 import { childrenOf, START_KEY, turnOf } from './deck';
-import type { Brush, Color, Deck, Edge, Glyph, Shape } from './types';
+import type { BookDeck, Brush, Color, Edge, Glyph, Shape } from './types';
 
 /** A move as read from PGN, before it belongs to a deck. `rank` is its order among moves from `from` in this game. */
 export type ParsedEdge = Omit<Edge, 'deckId' | 'mine'>;
@@ -17,6 +17,12 @@ export interface ParsedGame {
   /** False when the game starts from a custom position: such games have no edges. */
   fromStart: boolean;
   edges: ParsedEdge[];
+  /** The main line as it was played, repeated positions included. */
+  main: ParsedEdge[];
+  /** False when a move on the main line could not be read, so it may not be the line the game had. */
+  mainWhole: boolean;
+  /** How many variations there are beside the main line. */
+  variations: number;
   skipped: {
     /** Variations cut short at a null move (--). */
     nullMoves: number;
@@ -124,6 +130,9 @@ function parseGame(tags: Record<string, string>, body: string): ParsedGame {
     orientation: o === 'white' ? 'w' : o === 'black' ? 'b' : null,
     fromStart: true,
     edges: [],
+    main: [],
+    mainWhole: true,
+    variations: 0,
     skipped: { nullMoves: 0, illegal: 0 },
   };
   if (tags.FEN) {
@@ -145,13 +154,17 @@ function parseGame(tags: Record<string, string>, body: string): ParsedGame {
 
   for (const tok of tokenize(body)) {
     if (tok.t === '(') {
+      game.variations++;
       stack.push(cur);
       cur = { fen: cur.before ?? cur.fen, before: null, last: null, dead: cur.dead || cur.before === null };
       continue;
     }
     if (tok.t === ')') {
       if (stack.length) cur = stack.pop()!;
-      else game.skipped.illegal++;
+      else {
+        game.skipped.illegal++;
+        game.mainWhole = false;
+      }
       continue;
     }
     if (tok.t === 'comment') {
@@ -183,6 +196,7 @@ function parseGame(tags: Record<string, string>, body: string): ParsedGame {
     if (cur.dead) continue;
     if (word === '--' || word === 'Z0' || word === '0000') {
       game.skipped.nullMoves++;
+      if (!stack.length) game.mainWhole = false;
       cur.dead = true;
       continue;
     }
@@ -194,6 +208,7 @@ function parseGame(tags: Record<string, string>, body: string): ParsedGame {
       move = chess.move(san);
     } catch {
       game.skipped.illegal++;
+      if (!stack.length) game.mainWhole = false;
       continue;
     }
     started = true;
@@ -208,8 +223,11 @@ function parseGame(tags: Record<string, string>, body: string): ParsedGame {
       game.edges.push(edge);
     }
     if (sign) edge.glyph ??= sign[1] as Glyph;
+    if (!stack.length) game.main.push(edge);
     cur = { fen: chess.fen(), before: cur.fen, last: edge, dead: false };
   }
+  // A variation that never ends has swallowed the rest of the main line.
+  if (stack.length) game.mainWhole = false;
   return game;
 }
 
@@ -226,20 +244,41 @@ function commentOf(e: Pick<Edge, 'comment' | 'shapes'>): string {
   return cmds || text ? `{ ${[cmds, text].filter(Boolean).join(' ')} }` : '';
 }
 
+const nagsOf = (e: Edge) => [...(e.glyph ? [GLYPH_NAG[e.glyph]] : []), ...(e.nags ?? [])].map((x) => ` $${x}`).join('');
+const tagLines = (tags: string[][]) => tags.map(([k, v]) => `[${k} "${escapeTag(v)}"]`).join('\n');
+const SITE = ['Site', 'https://shadowbook.godvig.com'];
+const orientationOf = (side: Color) => ['Orientation', side === 'w' ? 'white' : 'black'];
+
+/** Marks a file of a practice deck, so it is not taken for openings: some of its moves are mistakes. */
+const PRACTICE_TAG = ['ShadowbookDeck', 'practice'];
+export const isPracticeGame = (game: ParsedGame) => game.tags[PRACTICE_TAG[0]] === PRACTICE_TAG[1];
+
+/** Writes a practice deck: one game per line, ending with the move to find. */
+export function serializePractice(lines: Edge[]): string {
+  // Two moves in one position keep their order, which decides the card they share.
+  return [...lines]
+    .sort((a, b) => a.rank - b.rank)
+    .map((e) => {
+      const tags = [['Event', e.label ?? '?'], SITE, ...(e.label ? [['ChapterName', e.label]] : []), orientationOf(turnOf(e.from)), PRACTICE_TAG, ['Result', '*']];
+      const comment = commentOf(e);
+      return `${tagLines(tags)}\n\n${ucisToSanLine([...(e.path ?? []), e.uci])}${nagsOf(e)}${comment ? ' ' + comment : ''} *\n`;
+    })
+    .join('\n');
+}
+
 /**
  * Writes a deck as one PGN game: main move first, alternatives and other replies as variations. Each position is
  * written out once; a line that transposes into a position already written ends there.
  */
-export function serializeDeck(deck: Pick<Deck, 'name' | 'color' | 'intro' | 'source'>, edges: Iterable<Edge>, opts: { studyTags?: boolean } = {}): string {
+export function serializeDeck(deck: Pick<BookDeck, 'name' | 'color' | 'intro' | 'source'>, edges: Iterable<Edge>, opts: { studyTags?: boolean } = {}): string {
   const kids = childrenOf(edges);
   const expanded = new Set<string>();
   const out: string[] = [];
   const move = (e: Edge, ply: number, numbered: boolean) => {
     const n = Math.floor(ply / 2) + 1;
     const num = turnOf(e.from) === 'w' ? `${n}. ` : numbered ? `${n}... ` : '';
-    const nags = [...(e.glyph ? [GLYPH_NAG[e.glyph]] : []), ...(e.nags ?? [])].map((x) => ` $${x}`).join('');
     const c = commentOf(e);
-    return `${num}${e.san}${nags}${c ? ' ' + c : ''}`;
+    return `${num}${e.san}${nagsOf(e)}${c ? ' ' + c : ''}`;
   };
   // Writes the continuation from `key`; `numbered` forces a move number on a Black move.
   const line = (key: string, ply: number, numbered: boolean, into: string[]) => {
@@ -261,13 +300,13 @@ export function serializeDeck(deck: Pick<Deck, 'name' | 'color' | 'intro' | 'sou
   const study = deck.source.kind === 'lichess' && deck.source.chapterId && opts.studyTags !== false ? deck.source : null;
   const tags = [
     ['Event', deck.name],
-    ['Site', 'https://shadowbook.godvig.com'],
+    SITE,
     ...(study?.studyName ? [['StudyName', study.studyName]] : []),
     ['ChapterName', deck.name],
     ...(study ? [['ChapterURL', study.url]] : []),
-    ['Orientation', deck.color === 'w' ? 'white' : 'black'],
+    orientationOf(deck.color),
     ['Result', '*'],
-  ].map(([k, v]) => `[${k} "${escapeTag(v)}"]`);
+  ];
   const intro = deck.intro ? `{ ${deck.intro.replace(/}/g, ')')} } ` : '';
-  return `${tags.join('\n')}\n\n${intro}${[...out, '*'].join(' ')}\n`;
+  return `${tagLines(tags)}\n\n${intro}${[...out, '*'].join(' ')}\n`;
 }

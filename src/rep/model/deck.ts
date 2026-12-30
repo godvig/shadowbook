@@ -1,17 +1,34 @@
 // Editing the move graph of one deck: add, remove and re-rank moves. Pure: every function returns new arrays.
 import { Chess } from 'chess.js';
 import { fenKey, playUci, START_FEN } from '../../lib/chess';
-import type { Color, Deck, DeckSource, Edge } from './types';
+import type { BookDeck, Color, Deck, DeckSource, Edge, PracticeDeck } from './types';
 
 export const START_KEY = fenKey(START_FEN);
 
 /** The side to move in a position key. */
 export const turnOf = (key: string) => key.split(' ')[1] as Color;
 
-export function newDeck(fields: { name: string; color: Color; source: DeckSource; intro?: string }, now = new Date()): Deck {
-  const at = now.toISOString();
-  return { id: crypto.randomUUID(), startMove: 1, createdAt: at, updatedAt: at, ...fields };
+/**
+ * Whether a deck is part of the user's book. The one place that decides it: everything that reads the book (looking up
+ * a move, comparing with games, choosing where to save one) goes through here or through `bookDecks`.
+ */
+export const isBook = (deck: Deck): deck is BookDeck => deck.kind !== 'practice';
+export const bookDecks = (decks: Deck[]): BookDeck[] => decks.filter(isBook);
+export const practiceDecks = (decks: Deck[]): PracticeDeck[] => decks.filter((d) => d.kind === 'practice');
+
+/** "3 openings", or "3 openings and 1 practice deck". */
+export function countDecks(decks: Deck[]): string {
+  const n = (k: number, what: string) => `${k} ${what}${k === 1 ? '' : 's'}`;
+  const practice = practiceDecks(decks).length;
+  const openings = decks.length - practice;
+  return [...(openings || !practice ? [n(openings, 'opening')] : []), ...(practice ? [n(practice, 'practice deck')] : [])].join(' and ');
 }
+
+const born = (now: Date) => ({ id: crypto.randomUUID(), startMove: 1, createdAt: now.toISOString(), updatedAt: now.toISOString() });
+
+export const newDeck = (fields: { name: string; color: Color; source: DeckSource; intro?: string }, now = new Date()): BookDeck => ({ ...born(now), ...fields });
+
+export const newPracticeDeck = (name: string, now = new Date()): PracticeDeck => ({ ...born(now), kind: 'practice', name, source: { kind: 'pgn' } });
 
 /** Moves from each position, main move first. */
 export function childrenOf<T extends Pick<Edge, 'from' | 'rank'>>(edges: Iterable<T>): Map<string, T[]> {
@@ -28,12 +45,23 @@ export function childrenOf<T extends Pick<Edge, 'from' | 'rank'>>(edges: Iterabl
 /** Full FEN for every position in the deck, the start position included. */
 export function positionFens(edges: Iterable<Edge>): Map<string, string> {
   const out = new Map([[START_KEY, START_FEN]]);
-  for (const e of edges) if (!out.has(e.to)) out.set(e.to, e.toFen);
+  for (const e of edges) {
+    if (!out.has(e.to)) out.set(e.to, e.toFen);
+    // No move of a practice deck leads to the position it asks about.
+    if (e.path && !out.has(e.from)) out.set(e.from, fenAfter(e.path));
+  }
   return out;
 }
 
+/** The full FEN after `line` (UCI from the start position). */
+export function fenAfter(line: string[]): string {
+  const chess = new Chess(START_FEN);
+  for (const uci of line) playUci(chess, uci);
+  return chess.fen();
+}
+
 /** The edge for playing `uci` in `fen`, or null when the move is not legal there. */
-export function makeEdge(deck: Pick<Deck, 'id' | 'color'>, fen: string, uci: string, rank: number): Edge | null {
+export function makeEdge(deck: Pick<BookDeck, 'id' | 'color'>, fen: string, uci: string, rank: number): Edge | null {
   const chess = new Chess(fen);
   const from = fenKey(chess.fen());
   let san: string;
@@ -46,7 +74,7 @@ export function makeEdge(deck: Pick<Deck, 'id' | 'color'>, fen: string, uci: str
 }
 
 /** Adds `uci` in `fen` as the next-ranked move there. Returns the same array when it is already in the deck or illegal. */
-export function addEdge(edges: Edge[], deck: Pick<Deck, 'id' | 'color'>, fen: string, uci: string): Edge[] {
+export function addEdge(edges: Edge[], deck: Pick<BookDeck, 'id' | 'color'>, fen: string, uci: string): Edge[] {
   const from = fenKey(new Chess(fen).fen());
   const siblings = edges.filter((e) => e.from === from);
   if (siblings.some((e) => e.uci === uci)) return edges;
@@ -55,7 +83,7 @@ export function addEdge(edges: Edge[], deck: Pick<Deck, 'id' | 'color'>, fen: st
 }
 
 /** Adds every move of `line` (UCI from the start position) that the deck does not have yet. */
-export function addPath(edges: Edge[], deck: Pick<Deck, 'id' | 'color'>, line: string[]): Edge[] {
+export function addPath(edges: Edge[], deck: Pick<BookDeck, 'id' | 'color'>, line: string[]): Edge[] {
   const chess = new Chess(START_FEN);
   let out = edges;
   for (const uci of line) {
@@ -136,9 +164,10 @@ export function mainLine<T extends Pick<Edge, 'from' | 'to' | 'rank'>>(edges: It
 
 /**
  * Your moves across all decks, for looking up a position: main moves first (in deck order), then alternatives.
- * `size` is the number of positions where you have a move, per colour; `has` and `goesOn` cover both sides' moves.
+ * Practice decks are left out. `size` is the number of positions where you have a move, per colour; `has` and `goesOn` cover both sides' moves.
  */
-export function ownMoveIndex(decks: Deck[], edges: Iterable<Edge>) {
+export function ownMoveIndex(all: Deck[], edges: Iterable<Edge>) {
+  const decks = bookDecks(all);
   const colorOf = new Map(decks.map((d) => [d.id, d.color]));
   const order = new Map(decks.map((d, i) => [d.id, i]));
   const byPos = new Map<string, Edge[]>();
