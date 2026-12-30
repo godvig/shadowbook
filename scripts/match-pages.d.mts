@@ -10,14 +10,10 @@ export interface MatchPage {
   ogTitle: string;
   ogImageAlt: string;
   eventName: string;
-  /** The challenger's name as written in this language, when it differs from the international spelling. */
-  challengerAlias?: string;
   heading: string;
-  /** How the match ended, above texts that are from before it. */
-  result?: string;
   intro: string[];
-  /** The table of games. Left out of the pages that keep their texts from before the match. */
-  games?: { heading: string; columns: string[] };
+  /** The table of games. */
+  games: { heading: string; columns: string[] };
   howHeading: string;
   /** [bold lead, rest of the line]; the rest may contain HTML. */
   how: [string, string][];
@@ -29,6 +25,8 @@ export interface MatchPage {
 
 export const SITE: string;
 export const PAGES: MatchPage[];
+export const RETIRED: { path: string }[];
 export function renderPage(page: MatchPage): string;
+export function renderRedirect(): string;
 export function renderSitemap(): string;
-export function fileFor(page: MatchPage): string;
+export function fileFor(page: { path: string }): string;

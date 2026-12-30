@@ -1,12 +1,12 @@
 // Real, crawlable addresses for the match hub, one per language. The old #match link redirects to the English one.
 // The pages themselves are written by scripts/match-pages.mjs; a test keeps paths and titles in step with it.
-export type MatchLang = 'en' | 'sv' | 'uz' | 'hi';
+export type MatchLang = 'en' | 'sv';
 
 export interface MatchPageInfo {
   path: string;
   /** Browser tab title, the same as the page's <title>. */
   title: string;
-  /** Shown above the hub on the translated pages: the app is in English, the description further down is not. */
+  /** Shown above the hub on the translated page: the app is in English, the description further down is not. */
   note?: string;
 }
 
@@ -19,16 +19,6 @@ export const MATCH_PAGES: Record<MatchLang, MatchPageInfo> = {
     path: '/sv/schack-vm-2026/',
     title: 'Schack-VM 2026: Sindarov slog Gukesh med 7½–5½',
     note: 'Läs om matchen på svenska ↓',
-  },
-  uz: {
-    path: '/uz/shaxmat-jahon-chempionati-2026/',
-    title: 'Sindorov – Gukesh: shaxmat bo‘yicha jahon chempionati 2026 – bashorat va jonli chat | Shadowbook',
-    note: 'Bahs va sayt haqida o‘zbek tilida quyida o‘qing ↓',
-  },
-  hi: {
-    path: '/hi/vishwa-shatranj-championship-2026/',
-    title: 'गुकेश बनाम सिंदारोव: विश्व शतरंज चैंपियनशिप 2026 – भविष्यवाणी और लाइव चैट | Shadowbook',
-    note: 'मुकाबले और साइट की पूरी जानकारी हिन्दी में नीचे पढ़ें ↓',
   },
 };
 

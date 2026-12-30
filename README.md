@@ -80,7 +80,7 @@ back just before you would forget it: soon after a miss, further apart each time
 Gukesh vs Sindarov (Geneva, 2026) had its own tab while it was played: people called every game and talked about it,
 move by move. Sindarov won 7½–5½, and the tab is now an archive of the match, at
 [shadowbook.godvig.com/world-chess-championship-2026](https://shadowbook.godvig.com/world-chess-championship-2026/)
-(and in [Swedish](https://shadowbook.godvig.com/sv/schack-vm-2026/), [Uzbek](https://shadowbook.godvig.com/uz/shaxmat-jahon-chempionati-2026/) and [Hindi](https://shadowbook.godvig.com/hi/vishwa-shatranj-championship-2026/)), each a static, crawlable page with event structured data that the app mounts on. The pages and the sitemap are written by `npm run match-pages` from the texts in `scripts/match-pages.mjs`; the app itself is in English.
+in English and [Swedish](https://shadowbook.godvig.com/sv/schack-vm-2026/), each a static, crawlable page with event structured data that the app mounts on. The pages and the sitemap are written by `npm run match-pages` from the texts in `scripts/match-pages.mjs`; the app itself is in English.
 
 ![The result and the 13 games](docs/match-hub.png)
 
@@ -139,6 +139,8 @@ supabase/
 - **Visit counting:** [GoatCounter](https://www.goatcounter.com/), called through its documented `/count` endpoint from
   [`src/lib/counter.ts`](src/lib/counter.ts) instead of its script, so the query string (which can hold the Lichess login
   code) is never sent. No cookies; only the published site is counted, and not at all with Do Not Track on.
+- **The picture on shared links:** `npm run og-image` photographs [`scripts/og-image.html`](scripts/og-image.html) in Chrome and writes
+  `public/og.png`. The match pages keep a picture of their own, `public/og-match.png`. Run by hand, not in CI.
 - **Preset games:** the moves of published classical games from the official broadcasts relayed on
   [Lichess](https://lichess.org/broadcast), read with the [Broadcast API](https://lichess.org/api#tag/broadcasts).
   `npm run presets` rebuilds `public/presets/*.json` from the events in

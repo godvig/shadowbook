@@ -8,7 +8,7 @@ export function Privacy({ onBack }: { onBack: () => void }) {
         ← Back
       </button>
       <h1>Privacy</h1>
-      <p className="muted">Last updated 23 December 2026</p>
+      <p className="muted">Last updated 30 December 2026</p>
 
       <h2>The short version</h2>
       <p>
@@ -38,7 +38,10 @@ export function Privacy({ onBack }: { onBack: () => void }) {
       <ul>
         <li>When you scout a player, your browser downloads their public games straight from chess.com or Lichess. Shadowbook's servers are not involved.</li>
         <li>The rating you choose for yourself is remembered in this browser (localStorage).</li>
-        <li>Scouted players are cached in your browser (IndexedDB) for a few hours. Nothing is sent to us.</li>
+        <li>
+          The games of the players you scout stay in your browser (IndexedDB) until you clear this site's data. After six hours they are fetched
+          again the next time you scout that player. Nothing is sent to us.
+        </li>
         <li>The game you are playing is kept in this tab (sessionStorage), so that a reload does not lose it, and is gone when you close the tab.</li>
       </ul>
 

@@ -1,6 +1,6 @@
 /* Self-hosted fonts (@fontsource, OFL-1.1), so no request goes to Google. Only the weights the CSS uses and only the
-   Latin subset, which covers every text on the site in English, Swedish and Uzbek. A letter outside it, in a
-   username or in the Hindi page, is drawn with the system font. Each file is fetched only when a text needs it. */
+   Latin subset, which covers every text on the site in English and Swedish. A letter outside it, as in a
+   username, is drawn with the system font. Each file is fetched only when a text needs it. */
 @import '@fontsource/inter/latin-400';
 @import '@fontsource/inter/latin-500';
 @import '@fontsource/inter/latin-600';

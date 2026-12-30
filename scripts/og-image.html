@@ -1,0 +1,46 @@
+<!doctype html>
+<!-- The picture that shared links show, 1200 × 630. `npm run og-image` photographs it into public/og.png.
+     The colours are the site's own variables, and the fonts are the files the site serves. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Shadowbook – picture for shared links</title>
+    <link rel="stylesheet" href="../node_modules/@fontsource/space-grotesk/latin-700.css" />
+    <link rel="stylesheet" href="../node_modules/@fontsource/inter/latin-500.css" />
+    <link rel="stylesheet" href="../src/styles.css" />
+    <style>
+      body { position: relative; width: 1200px; height: 630px; overflow: hidden; }
+      .rings { position: absolute; left: 690px; top: 0; width: 630px; height: 630px; }
+      .words { position: absolute; inset: 0 auto 0 72px; width: 700px; display: flex; flex-direction: column; justify-content: center; }
+      .brand { display: flex; align-items: center; gap: 18px; font: 700 40px/1 'Space Grotesk'; }
+      h1 { margin: 44px 0 28px; font: 700 80px/1.04 'Space Grotesk'; letter-spacing: -0.02em; }
+      p { margin: 0; width: 560px; font: 500 32px/1.4 Inter; color: var(--text-2); }
+    </style>
+  </head>
+  <body>
+    <!-- The logo again, large: where the two rings meet there is a chessboard. -->
+    <svg class="rings" viewBox="0 0 630 630" fill="none" aria-hidden="true">
+      <defs>
+        <pattern id="board" width="80" height="80" patternUnits="userSpaceOnUse" x="315" y="315">
+          <rect width="80" height="80" fill="var(--board-light)" />
+          <path d="M40 0h40v40H40zM0 40h40v40H0z" fill="var(--board-dark)" />
+        </pattern>
+        <clipPath id="gold"><circle cx="235" cy="315" r="180" /></clipPath>
+      </defs>
+      <circle cx="395" cy="315" r="180" fill="url(#board)" clip-path="url(#gold)" />
+      <circle cx="235" cy="315" r="180" stroke="var(--gold)" stroke-width="22" />
+      <circle cx="395" cy="315" r="180" stroke="var(--blue)" stroke-width="22" />
+    </svg>
+    <div class="words">
+      <div class="brand">
+        <svg width="64" height="64" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <circle cx="12" cy="16" r="9" stroke="var(--gold)" stroke-width="2.5" />
+          <circle cx="20" cy="16" r="9" stroke="var(--blue)" stroke-width="2.5" />
+        </svg>
+        Shadowbook
+      </div>
+      <h1>Play the person, not the engine.</h1>
+      <p>Spar against a bot that opens like your next opponent.</p>
+    </div>
+  </body>
+</html>
