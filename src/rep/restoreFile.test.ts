@@ -27,10 +27,10 @@ describe('restoring a backup from a file', () => {
   it('replaces the library after a yes, and changes nothing after a no', async () => {
     const other = backupJson({ ...(await loadBackup()), decks: [{ ...deck, id: 'other', name: 'Sicilian' }] });
     vi.stubGlobal('window', { confirm: () => false });
-    expect(await restoreFile(file(other), 1, restore)).toBeNull();
+    expect(await restoreFile(file(other), [deck], restore)).toBeNull();
     expect(await names()).toEqual(['Italian']);
     vi.stubGlobal('window', { confirm: () => true });
-    expect(await restoreFile(file(other), 1, restore)).toBe('Restored 1 opening with 0 of your moves.');
+    expect(await restoreFile(file(other), [deck], restore)).toBe('Restored 1 opening with 0 of your moves.');
     expect(await names()).toEqual(['Sicilian']);
   });
 
@@ -48,16 +48,16 @@ describe('restoring a backup from a file', () => {
       file(JSON.stringify({ kind: 'repertoire', entries: [{ color: 'w' }] })),
     ];
     for (const f of damaged) {
-      expect(await restoreFile(f, 1, restore)).toBe(DAMAGED);
+      expect(await restoreFile(f, [deck], restore)).toBe(DAMAGED);
       expect(await names()).toEqual(['Italian']);
     }
   });
 
   it('says what went wrong, never in the browser’s words', async () => {
     const unreadable = { text: () => Promise.reject(new DOMException('The requested file could not be read', 'NotReadableError')) } as unknown as File;
-    expect(await restoreFile(unreadable, 1, restore)).toBe('Could not read that file. Choose it again.');
-    expect(await restoreFile(file('hello'), 1, restore)).toBe('That file is not a Shadowbook backup.');
+    expect(await restoreFile(unreadable, [deck], restore)).toBe('Could not read that file. Choose it again.');
+    expect(await restoreFile(file('hello'), [deck], restore)).toBe('That file is not a Shadowbook backup.');
     const full = () => Promise.reject(new DOMException('Encountered full disk', 'QuotaExceededError'));
-    expect(await restoreFile(file(backupJson(await loadBackup())), 1, full)).toBe('Could not restore the backup. This browser has no storage left for Shadowbook. Free up some space and try again.');
+    expect(await restoreFile(file(backupJson(await loadBackup())), [deck], full)).toBe('Could not restore the backup. This browser has no storage left for Shadowbook. Free up some space and try again.');
   });
 });

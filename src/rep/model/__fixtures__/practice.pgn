@@ -1,0 +1,58 @@
+[Event "Invented blitz"]
+[Site "?"]
+[White "TacticTove"]
+[Black "RookRita"]
+[ChapterName "Take the knight"]
+[Result "*"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bc4 { played too fast } Nd4 4. Nxd4! { The pawn on e5 is bait: 4.Nxe5 runs into Qg5. [%csl Ge5][%cal Gf3d4] } *
+
+[Event "Invented blitz"]
+[ChapterName "Take the piece back"]
+[Orientation "white"]
+[Result "0-1"]
+
+1. e4 e5 2. Nf3 d6 3. Bc4 h6? 4. Nxe5?? dxe5 { A knight for a pawn. } 0-1
+
+[Event "Attack the pawn"]
+[Result "*"]
+
+1. e4 e5 2. Nf3 *
+
+[Event "Invented blitz"]
+[ChapterName "Develop with tempo"]
+[Result "*"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 *
+
+[Event "Invented blitz"]
+[ChapterName "Develop quietly"]
+[Result "*"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 *
+
+[Event "Invented blitz"]
+[ChapterName "The long diagonal"]
+[Result "*"]
+
+1. d4 d5 2. c4 dxc4 (2... e6 3. Nc3 (3. Nf3 Nf6)) 3. e3 b5 4. a4 c6 5. axb5 cxb5 6. Qf3 { The rook on a8 has no way out. } *
+
+[Event "Invented endgame"]
+[ChapterName "From a position"]
+[SetUp "1"]
+[FEN "8/8/8/4k3/8/8/4P3/4K3 w - - 0 1"]
+[Result "*"]
+
+1. Kd2 Kd4 *
+
+[Event "Invented blitz"]
+[ChapterName "Nobody moved"]
+[Result "*"]
+
+*
+
+[Event "Invented blitz"]
+[ChapterName "A typing error"]
+[Result "*"]
+
+1. e4 e5 2. Qh8 Nc6 3. Nf3 *

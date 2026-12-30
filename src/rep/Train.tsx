@@ -11,10 +11,10 @@ import { cloudEval, evalText, type Eval } from './cloudEval';
 import * as db from './db';
 import { GlyphMark } from './marks';
 import { Rating } from './model/cards';
-import { ownMoveIndex } from './model/deck';
+import { bookDecks, ownMoveIndex, practiceDecks } from './model/deck';
 import { loadOpenings, type OpeningMap } from './model/openings';
 import { boardOf, currentItem, currentStep, startSession, step, type Effect, type Event, type Item, type Session } from './model/session';
-import type { Card, Deck, Edge, Settings } from './model/types';
+import type { Card, Color, Deck, Edge, Settings } from './model/types';
 
 const arrow = (uci: string, brush: string): DrawShape => ({ orig: uci.slice(0, 2) as Key, dest: uci.slice(2, 4) as Key, brush });
 const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -86,6 +86,7 @@ export function Train(p: TrainProps) {
   const board = boardOf(s);
   const fen = fenAfter(board);
   const color = it?.color ?? p.deck?.color ?? 'w';
+  const practice = !!it?.fromPractice;
 
   // Moves played for the user, one at a time; the next card in Positions after a short look.
   useEffect(() => {
@@ -113,8 +114,9 @@ export function Train(p: TrainProps) {
      
   }, [s.phase]);
 
-  // The position the user just moved in: there the engine and the other book moves are looked up.
-  const asked = s.feedback?.fen ?? (s.phase === 'offbook' ? fenAfter(s.board) : null);
+  // The position the user just moved in: there the engine and the other book moves are looked up. A practice position
+  // is a question still open after a wrong move, and the engine would answer it.
+  const asked = s.feedback?.fen ?? (s.phase === 'offbook' && !practice ? fenAfter(s.board) : null);
   const [engine, setEngine] = useState<{ fen: string; value: Eval | null | 'busy' | 'error' } | null>(null);
   useEffect(() => {
     setShowEngine(false);
@@ -138,7 +140,7 @@ export function Train(p: TrainProps) {
       const c = new Chess(asked);
       const san = playUci(c, uci).san;
       const named = openings?.[fenKey(c.fen())]?.[1];
-      const home = p.decks.find((d) => p.allEdges.some((e) => e.deckId === d.id && e.from === key && e.uci === uci));
+      const home = bookDecks(p.decks).find((d) => p.allEdges.some((e) => e.deckId === d.id && e.from === key && e.uci === uci));
       return { uci, san, name: named ?? home?.name };
     });
   }, [asked, p.settings.showBookMoves, index, color, openings, p.decks, p.allEdges]);
@@ -151,10 +153,17 @@ export function Train(p: TrainProps) {
   const best = engine?.fen === asked && engine?.value && typeof engine.value === 'object' ? engine.value : null;
   if (showEngine && best) shapes.push(arrow(best.best, 'blue'));
 
-  const movable = s.phase === 'ask' || s.phase === 'teach' ? color : s.phase === 'extend' ? (new Chess(fen).turn() as Deck['color']) : null;
+  const movable = s.phase === 'ask' || s.phase === 'teach' ? color : s.phase === 'extend' ? (new Chess(fen).turn() as Color) : null;
   const playedFor = it ? it.steps.slice(0, s.pos).filter((_, i) => !it.asked.includes(i)).length : 0;
   const total = s.items.length;
   const leftInLine = it ? it.asked.filter((i) => i >= s.pos).length : 0;
+
+  const option = (d: Deck) => (
+    <option key={d.id} value={d.id}>
+      {d.name}
+      {p.dueBy.get(d.id) ? ` · ${p.dueBy.get(d.id)} to review` : ''}
+    </option>
+  );
 
   if (s.phase === 'done') {
     const t = s.tally;
@@ -208,25 +217,24 @@ export function Train(p: TrainProps) {
         {!p.fixed && (
           <div className="train-controls">
             <label className="train-deck">
-              <span className="eyebrow">Opening</span>
-              <select value={p.deck?.id ?? ''} onChange={(e) => p.onDeck?.(e.target.value)} aria-label="Opening">
+              <span className="eyebrow">{p.deck?.kind === 'practice' ? 'Practice deck' : 'Opening'}</span>
+              <select value={p.deck?.id ?? ''} onChange={(e) => p.onDeck?.(e.target.value)} aria-label={p.deck?.kind === 'practice' ? 'Practice deck' : 'Opening'}>
                 {!p.deck && <option value="">{p.title}</option>}
-                {p.decks.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                    {p.dueBy.get(d.id) ? ` · ${p.dueBy.get(d.id)} to review` : ''}
-                  </option>
-                ))}
+                {bookDecks(p.decks).map(option)}
+                {practiceDecks(p.decks).length > 0 && <optgroup label="Practice">{practiceDecks(p.decks).map(option)}</optgroup>}
               </select>
             </label>
-            <div className="seg" role="group" aria-label="Mode">
-              {(['lines', 'positions'] as const).map((m) => (
-                <button key={m} aria-pressed={s.mode === m} onClick={() => p.onSettings({ mode: m })}>
-                  {m === 'lines' ? 'Full lines' : 'Positions'}
-                </button>
-              ))}
-            </div>
-            {p.deck && (
+            {/* A practice deck is only ever positions, asked where its lines end. */}
+            {p.deck?.kind !== 'practice' && (
+              <div className="seg" role="group" aria-label="Mode">
+                {(['lines', 'positions'] as const).map((m) => (
+                  <button key={m} aria-pressed={s.mode === m} onClick={() => p.onSettings({ mode: m })}>
+                    {m === 'lines' ? 'Full lines' : 'Positions'}
+                  </button>
+                ))}
+              </div>
+            )}
+            {p.deck && p.deck.kind !== 'practice' && (
               <div className="row start-move">
                 <span className="small">Start at move</span>
                 <button className="btn small" aria-label="Earlier start" disabled={p.deck.startMove <= 1} onClick={() => p.onStartMove?.(p.deck!.startMove - 1, remember)}>
@@ -265,17 +273,27 @@ export function Train(p: TrainProps) {
           )}
           {s.phase === 'offbook' && (
             <>
-              <EngineLine engine={p.settings.engine ? (engine?.fen === asked ? engine.value : 'busy') : undefined} fen={asked!} shown={showEngine} onShow={() => setShowEngine(!showEngine)} />
+              {asked && <EngineLine engine={p.settings.engine ? (engine?.fen === asked ? engine.value : 'busy') : undefined} fen={asked} shown={showEngine} onShow={() => setShowEngine(!showEngine)} />}
               <div className="row">
                 <button className="btn small primary" onClick={() => send({ type: 'tryAgain' })}>
                   Try again
                 </button>
-                <button className="btn small" onClick={() => send({ type: 'addAlternative' })}>
-                  Add as alternative
-                </button>
-                <button className="btn small" onClick={() => send({ type: 'makeMain' })}>
-                  Make it my main move
-                </button>
+                {practice ? (
+                  !s.shown && (
+                    <button className="btn small" onClick={() => send({ type: 'show' })}>
+                      Show the move
+                    </button>
+                  )
+                ) : (
+                  <>
+                    <button className="btn small" onClick={() => send({ type: 'addAlternative' })}>
+                      Add as alternative
+                    </button>
+                    <button className="btn small" onClick={() => send({ type: 'makeMain' })}>
+                      Make it my main move
+                    </button>
+                  </>
+                )}
               </div>
             </>
           )}
@@ -309,7 +327,8 @@ export function Train(p: TrainProps) {
           ) : (
             s.phase !== 'end' &&
             s.phase !== 'offbook' &&
-            !p.fixed && (
+            !p.fixed &&
+            !practice && (
               <button className="btn small ghost" onClick={() => send({ type: 'addHere' })}>
                 Add a move here
               </button>
@@ -346,6 +365,7 @@ function Status({ s, fen }: { s: Session; fen: string }) {
   const st = currentStep(s);
   const main = st?.accepted[0];
   const before = fenAfter(s.board);
+  const practice = currentItem(s)?.fromPractice;
   switch (s.phase) {
     case 'teach':
       return (
@@ -369,10 +389,10 @@ function Status({ s, fen }: { s: Session; fen: string }) {
           {s.shown && main ? (
             <>
               {' '}
-              — your move is <b>{sanAt(before, main)}</b>.
+              — {practice ? 'the move' : 'your move'} is <b>{sanAt(before, main)}</b>.
             </>
           ) : (
-            '. That move is not in your book here.'
+            practice ? '. That is not the move to find here.' : '. That move is not in your book here.'
           )}
         </p>
       );
@@ -394,6 +414,7 @@ type EngineState = Eval | null | 'busy' | 'error' | undefined;
 function AfterMove({ s, engine, showEngine, onShowEngine, bookMoves }: { s: Session; engine: EngineState; showEngine: boolean; onShowEngine(): void; bookMoves: { uci: string; san: string; name?: string }[] }) {
   const f = s.feedback!;
   const others = bookMoves.filter((b) => b.uci !== f.uci);
+  const practice = currentItem(s)?.fromPractice;
   return (
     <div className="after-move">
       <p className="ok">
@@ -402,13 +423,14 @@ function AfterMove({ s, engine, showEngine, onShowEngine, bookMoves }: { s: Sess
         {f.outcome === 'taught' ? '✓ learned' : f.outcome === 'missed' ? '✓ found after a miss' : f.outcome === 'hint' ? '✓ with a hint' : '✓ right'}
         {f.grade !== undefined && <span className="muted small"> · graded {GRADE_TEXT[f.grade]}</span>}
       </p>
+      {f.edge?.label && <p className="small">{f.edge.label}</p>}
       {f.edge?.comment && f.outcome !== 'taught' && <p className="small deck-note">{f.edge.comment}</p>}
-      {f.also.length > 0 && <p className="small">Also in your book here: {f.also.join(', ')}</p>}
+      {f.also.length > 0 && <p className="small">{practice ? 'Also right here' : 'Also in your book here'}: {f.also.join(', ')}</p>}
       {f.lineUses && <p className="small">This line goes on with {f.lineUses}.</p>}
       <EngineLine engine={engine} fen={f.fen} shown={showEngine} onShow={onShowEngine} />
       {others.length > 0 && (
         <div className="small book-moves">
-          Your other moves here:
+          {practice ? 'In your book here:' : 'Your other moves here:'}
           <ul>
             {others.map((b) => (
               <li key={b.uci}>

@@ -4,14 +4,14 @@
 // fill fields that are empty here, and every difference is reported.
 import { ucisToSanLine } from '../../lib/chess';
 import { syncCards } from './cards';
-import { childrenOf, newDeck, turnOf } from './deck';
+import { childrenOf, isBook, newDeck, turnOf } from './deck';
 import { enumerateLines } from './lines';
 import { deckName, type OpeningMap } from './openings';
-import { parsePgn, type ParsedEdge, type ParsedGame } from './pgn';
-import type { Color, Deck, DeckSource, Edge, LibraryData } from './types';
+import { isPracticeGame, parsePgn, type ParsedEdge, type ParsedGame } from './pgn';
+import type { BookDeck, Color, Deck, DeckSource, Edge, LibraryData } from './types';
 
 export interface DeckImport {
-  deck: Deck;
+  deck: BookDeck;
   created: boolean;
   added: number;
   /** Moves that got a sign, note or shapes they did not have. */
@@ -41,6 +41,8 @@ export interface ImportResult {
   empty: number;
   nullMoves: number;
   illegal: number;
+  /** The file is an exported practice deck, whose moves do not belong in the book: nothing was imported. */
+  practice: boolean;
   /** What to write: the decks touched (with all their edges) and the card changes. */
   write: { decks: Deck[]; edges: { deckId: string; edges: Edge[] }[]; cardsAdded: LibraryData['cards']; cardsRemoved: string[] };
 }
@@ -59,11 +61,11 @@ function pathsTo(edges: Edge[]): Map<string, string[]> {
 
 /** Merges a source's moves into a deck (see the rules at the top). Also used when a deck is built again from games. */
 export function mergeEdges(
-  deck: Deck,
+  deck: BookDeck,
   edges: Edge[],
   game: Pick<ParsedGame, 'edges' | 'intro'>,
   now: Date,
-): { deck: Deck; edges: Edge[]; added: number; updated: number; missing: string[]; mainDiffers: MainDiffers[] } {
+): { deck: BookDeck; edges: Edge[]; added: number; updated: number; missing: string[]; mainDiffers: MainDiffers[] } {
   const out = [...edges];
   const index = new Map(out.map((e, i) => [`${e.from}|${e.uci}`, i]));
   let added = 0;
@@ -117,7 +119,9 @@ export interface ImportOptions {
 
 export function importText(lib: LibraryData, text: string, opts: ImportOptions): ImportResult {
   const now = opts.now ?? new Date();
-  const games = parsePgn(text);
+  const all = parsePgn(text);
+  const practice = all.some(isPracticeGame);
+  const games = practice ? [] : all;
   const decks = [...lib.decks];
   const edgesByDeck = new Map<string, Edge[]>();
   for (const e of lib.edges) edgesByDeck.set(e.deckId, [...(edgesByDeck.get(e.deckId) ?? []), e]);
@@ -140,10 +144,10 @@ export function importText(lib: LibraryData, text: string, opts: ImportOptions):
     }
     const color = game.orientation ?? opts.color;
     const source = opts.source(game);
-    const at = decks.findIndex((d) => d.color === color && sameSource(d.source, source));
-    if (at >= 0) {
-      const m = mergeEdges(decks[at], edgesByDeck.get(decks[at].id) ?? [], game, now);
-      decks[at] = m.deck;
+    const have = decks.filter(isBook).find((d) => d.color === color && sameSource(d.source, source));
+    if (have) {
+      const m = mergeEdges(have, edgesByDeck.get(have.id) ?? [], game, now);
+      decks[decks.indexOf(have)] = m.deck;
       edgesByDeck.set(m.deck.id, m.edges);
       touched.add(m.deck.id);
       results.push({ deck: m.deck, created: false, added: m.added, updated: m.updated, missing: m.missing, mainDiffers: m.mainDiffers });
@@ -166,6 +170,7 @@ export function importText(lib: LibraryData, text: string, opts: ImportOptions):
     empty,
     nullMoves,
     illegal,
+    practice,
     write: {
       decks: decks.filter((d) => touched.has(d.id)),
       edges: [...touched].map((id) => ({ deckId: id, edges: edgesByDeck.get(id) ?? [] })),
@@ -177,6 +182,7 @@ export function importText(lib: LibraryData, text: string, opts: ImportOptions):
 
 /** A short report for the person importing. */
 export function importMessage(r: ImportResult): string[] {
+  if (r.practice) return ['This file is a practice deck. Import it under Import a practice deck, or its moves become openings in your book.'];
   const lines: string[] = [];
   const made = r.decks.filter((d) => d.created);
   const again = r.decks.filter((d) => !d.created);

@@ -7,6 +7,7 @@ import { Chess } from 'chess.js';
 import { fenKey, playUci, sansToUcis, START_FEN } from '../lib/chess';
 import { apply, cacheGet, cachePut, closeForTests, loadBackup, loadLibrary, loadReviews, restore } from './db';
 import { backupJson, parseBackup } from './model/backup';
+import { importPractice } from './model/practice';
 import { cardId } from './model/cards';
 import { START_KEY } from './model/deck';
 import type { RepEntry } from './model/migrateV1';
@@ -108,6 +109,19 @@ describe('IndexedDB v2', () => {
     expect((await loadLibrary(day)).decks).toEqual([]);
     await restore(back);
     expect((await loadLibrary(day)).edges).toHaveLength(1);
+  });
+  it('stores a practice deck, and restores it from a backup', async () => {
+    const file = readFileSync(new URL('./model/__fixtures__/practice.pgn', import.meta.url), 'utf8');
+    const r = importPractice({ decks: [], edges: [], cards: [] }, file, 'Blitz mistakes', now);
+    await apply(r.write!);
+    const before = await loadLibrary(day);
+    expect(before.decks).toEqual([r.deck]);
+    expect(before.edges).toHaveLength(6);
+    expect(before.edges.every((e) => e.path && e.label)).toBe(true);
+    const text = backupJson(await loadBackup());
+    await apply({ deleteDecks: [r.deck!.id], deleteCards: before.cards.map((c) => c.id) });
+    await restore(parseBackup(text, now));
+    expect(await loadLibrary(day)).toEqual(before);
   });
   it('keeps answers from public APIs in the cache store', async () => {
     await loadLibrary('2026-11-20');

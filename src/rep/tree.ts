@@ -2,7 +2,7 @@
 // there, marked as a transposition.
 import { childrenOf, START_KEY } from './model/deck';
 import { cardId } from './model/cards';
-import type { Card, Deck, Edge, Glyph } from './model/types';
+import type { BookDeck, Card, Edge, Glyph } from './model/types';
 
 export interface TreeNode {
   /** The position before this move. */
@@ -24,7 +24,7 @@ export interface TreeNode {
   children: TreeNode[];
 }
 
-export function buildTree(deck: Pick<Deck, 'color'>, edges: Iterable<Edge>, cards: Map<string, Card>): TreeNode[] {
+export function buildTree(deck: Pick<BookDeck, 'color'>, edges: Iterable<Edge>, cards: Map<string, Card>): TreeNode[] {
   const kids = childrenOf(edges);
   const expanded = new Set<string>([START_KEY]);
   const grow = (from: string, line: string[], ply: number): TreeNode[] =>

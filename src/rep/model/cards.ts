@@ -1,18 +1,19 @@
 // Cards: one per (colour, position, main move). Decks that agree share a card; decks that disagree get one each.
 import { createEmptyCard, fsrs, Rating, State, type Grade } from 'ts-fsrs';
-import { childrenOf, positionFens, turnOf } from './deck';
-import { enumerateLines, ownPositions } from './lines';
+import { bookDecks, childrenOf, positionFens, practiceDecks, turnOf } from './deck';
+import { enumerateLines, ownPositions, practicePositions } from './lines';
 import type { TodaySummary } from './today';
 import type { Card, Color, Deck, Edge, LibraryData, Review, Settings } from './types';
 
 export const cardId = (color: Color, key: string, uci: string) => `${color}|${key}|${uci}`;
 
-/** The card id for every position where the deck's side moves, keyed by position. */
-export function deckCardIds(deck: Pick<Deck, 'color'>, edges: Iterable<Edge>): Map<string, string> {
+/** The card id for every position where the user moves (in a practice deck: every position), keyed by position. */
+export function deckCardIds(deck: Pick<Deck, 'kind' | 'color'>, edges: Iterable<Edge>): Map<string, string> {
   const out = new Map<string, string>();
   for (const [key, list] of childrenOf(edges)) {
     const main = list.find((e) => e.mine);
-    if (main && turnOf(key) === deck.color) out.set(key, cardId(deck.color, key, main.uci));
+    const side = turnOf(key);
+    if (main && (deck.kind === 'practice' || side === deck.color)) out.set(key, cardId(side, key, main.uci));
   }
   return out;
 }
@@ -32,7 +33,7 @@ export function syncCards(decks: Deck[], edges: Edge[], cards: Card[], now = new
   for (const d of decks) {
     const list = byDeck.get(d.id) ?? [];
     const fens = positionFens(list);
-    for (const [key, id] of deckCardIds(d, list)) if (!needed.has(id)) needed.set(id, { color: d.color, fen: fens.get(key)! });
+    for (const [key, id] of deckCardIds(d, list)) if (!needed.has(id)) needed.set(id, { color: turnOf(key), fen: fens.get(key)! });
   }
   const have = new Map(cards.map((c) => [c.id, c]));
   const added: Card[] = [];
@@ -67,17 +68,19 @@ export interface Drill {
   path: string[];
   /** Accepted moves in this deck, main first. */
   moves: string[];
+  /** The deck is a practice deck. */
+  fromPractice?: true;
 }
 
 export function deckDrills(deck: Deck, edges: Edge[], cards: Map<string, Card>): Drill[] {
-  const depth = ownPositions(enumerateLines(edges), deck.color);
+  const depth = deck.kind === 'practice' ? practicePositions(edges) : ownPositions(enumerateLines(edges), deck.color);
   const kids = childrenOf(edges);
   const out: Drill[] = [];
   for (const [key, id] of deckCardIds(deck, edges)) {
     const card = cards.get(id);
     const at = depth.get(key);
     if (!card || !at) continue;
-    out.push({ card, deckId: deck.id, key, move: at.move, path: at.path, moves: kids.get(key)!.filter((e) => e.mine).map((e) => e.uci) });
+    out.push({ card, deckId: deck.id, key, move: at.move, path: at.path, moves: kids.get(key)!.filter((e) => e.mine).map((e) => e.uci), ...(deck.kind === 'practice' && { fromPractice: true }) });
   }
   return out;
 }
@@ -101,6 +104,12 @@ export function deckCounts(drills: Drill[], now: Date, newLeft: number, startMov
     learn,
     due: review + Math.min(learn, Math.max(0, newLeft)),
   };
+}
+
+/** "Train all": the decks with something to train, most due first. Openings come before practice decks. */
+export function trainAllOrder(decks: Deck[], dueOf: (d: Deck) => number): Deck[] {
+  const byDue = <T extends Deck>(list: T[]) => list.filter((d) => dueOf(d) > 0).sort((a, b) => dueOf(b) - dueOf(a));
+  return [...byDue(bookDecks(decks)), ...byDue(practiceDecks(decks))];
 }
 
 /** "Today" for the whole Library, counted once per move across decks, as Train all asks it. `day` is the budget's day. */

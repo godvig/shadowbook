@@ -6,7 +6,7 @@ import { fenKey, playUci, START_FEN } from '../../lib/chess';
 import { cardId, isDue, isNew, Rating, type Drill } from './cards';
 import { childrenOf, turnOf } from './deck';
 import { enumerateLines, lineThrough } from './lines';
-import type { Card, Color, Deck, Edge } from './types';
+import type { BookDeck, Card, Color, Edge } from './types';
 
 export type Grade = Rating.Again | Rating.Hard | Rating.Good;
 
@@ -34,6 +34,8 @@ export interface Item {
   asked: number[];
   /** Leading steps put on the board at once, without autoplay (the path to a position). */
   instant: number;
+  /** From a practice deck: a new card is asked at once, since the position is one the user has met, and no move can be added. */
+  fromPractice?: true;
 }
 
 export type Phase =
@@ -143,7 +145,7 @@ export interface SessionOptions {
 
 const ownAt = (kids: Map<string, Edge[]>, key: string) => (kids.get(key) ?? []).filter((e) => e.mine);
 
-function stepsOf(deck: Pick<Deck, 'color'>, kids: Map<string, Edge[]>, line: Edge[]): Step[] {
+function stepsOf(deck: Pick<BookDeck, 'color'>, kids: Map<string, Edge[]>, line: Edge[]): Step[] {
   return line.map((e) => {
     const own = e.mine ? ownAt(kids, e.from) : [];
     return {
@@ -172,7 +174,7 @@ function askedIn(steps: Step[], startMove: number): number[] {
 const wanted = (c: Card | undefined, now: number) => !!c && (isNew(c) || isDue(c, new Date(now)));
 
 /** Full lines: the deck's lines that have a card due now or new, most due first. */
-export function linesFor(deck: Deck, edges: Edge[], cards: Record<string, Card>, now: Date): Item[] {
+export function linesFor(deck: BookDeck, edges: Edge[], cards: Record<string, Card>, now: Date): Item[] {
   const kids = childrenOf(edges);
   const items: (Item & { due: number })[] = [];
   for (const line of enumerateLines(edges)) {
@@ -186,10 +188,10 @@ export function linesFor(deck: Deck, edges: Edge[], cards: Record<string, Card>,
   return items;
 }
 
-/** Positions: one item per drill, the path to it put on the board at once. */
-export function positionsFor(drills: Drill[], colorOf: (deckId: string) => Color, edges: Record<string, Edge[]>): Item[] {
+/** Positions: one item per drill, seen from the side to move there, the path to it put on the board at once. */
+export function positionsFor(drills: Drill[], edges: Record<string, Edge[]>): Item[] {
   return drills.map((d) => {
-    const color = colorOf(d.deckId);
+    const color = turnOf(d.key);
     const chess = new Chess(START_FEN);
     const steps: Step[] = [];
     for (const uci of [...d.path, d.moves[0]]) {
@@ -200,7 +202,7 @@ export function positionsFor(drills: Drill[], colorOf: (deckId: string) => Color
     const last = steps[steps.length - 1];
     last.accepted = d.moves;
     last.cardId = d.card.id;
-    return { deckId: d.deckId, color, steps, asked: [steps.length - 1], instant: steps.length - 1 };
+    return { deckId: d.deckId, color, steps, asked: [steps.length - 1], instant: steps.length - 1, ...(d.fromPractice && { fromPractice: true }) };
   });
 }
 
@@ -263,7 +265,7 @@ function arrive(s: Session): Session {
   if (!it.asked.includes(s.pos)) return { ...s, ...fresh, phase: 'auto' };
   const c = s.cards[st.cardId!];
   if (c && isNew(c) && !s.graded.includes(c.id)) {
-    if (s.newLeft > 0 || s.practice) return { ...s, ...fresh, phase: 'teach', teaching: true, newLeft: s.newLeft - 1 };
+    if (s.newLeft > 0 || s.practice) return { ...s, ...fresh, ...(it.fromPractice ? { phase: 'ask' } : { phase: 'teach', teaching: true }), newLeft: s.newLeft - 1 };
     return { ...s, ...fresh, phase: 'auto', later: true };
   }
   return { ...s, ...fresh, phase: 'ask' };
@@ -298,7 +300,7 @@ function rightMove(s: Session, uci: string): { session: Session; effects: Effect
   let grade: Grade | undefined;
   if (card && !s.graded.includes(id)) {
     if (s.teaching) grade = missed ? Rating.Again : Rating.Good;
-    else if (isDue(card, new Date(s.now))) grade = missed ? Rating.Again : s.hint ? Rating.Hard : Rating.Good;
+    else if (isNew(card) || isDue(card, new Date(s.now))) grade = missed ? Rating.Again : s.hint ? Rating.Hard : Rating.Good;
     // A card that is not due is not graded when right, and Again when missed.
     else if (missed) grade = Rating.Again;
   }
@@ -334,7 +336,9 @@ function rightMove(s: Session, uci: string): { session: Session; effects: Effect
   const moved: Session = { ...s, items: replaceItem(s, next), tally, graded: grade !== undefined ? [...s.graded, id] : s.graded, feedback };
   const onLine = lineUses ? st.uci : uci;
   // With Pause on, the move stays on the board while the panel is read, and Continue plays on.
-  if (s.pause) return { session: { ...moved, phase: 'feedback', board: [...s.board, uci], pending: onLine }, effects };
+  // So it does after a practice position with something to read: the next one would take it away at once.
+  const told = it.fromPractice && (feedback.edge?.label || feedback.edge?.comment || feedback.edge?.shapes?.length);
+  if (s.pause || told) return { session: { ...moved, phase: 'feedback', board: [...s.board, uci], pending: onLine }, effects };
   return { session: advance(moved, onLine), effects };
 }
 
@@ -372,6 +376,7 @@ export function step(s: Session, e: Event): { session: Session; effects: Effect[
     case 'makeMain': {
       if (s.phase !== 'offbook' || !s.offMove) return none(s);
       const it = currentItem(s)!;
+      if (it.fromPractice) return none(s);
       const st = currentStep(s)!;
       const uci = s.offMove;
       const path = [...s.board, uci];
@@ -399,7 +404,7 @@ export function step(s: Session, e: Event): { session: Session; effects: Effect[
       return none(s);
 
     case 'addHere':
-      if (s.phase === 'done' || s.phase === 'extend' || s.phase === 'offbook') return none(s);
+      if (s.phase === 'done' || s.phase === 'extend' || s.phase === 'offbook' || currentItem(s)?.fromPractice) return none(s);
       return none({ ...s, phase: 'extend', extend: { moves: [], resume: s }, notice: undefined });
 
     case 'cancelAdd':

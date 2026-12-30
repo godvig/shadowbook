@@ -8,14 +8,15 @@ import { fenKey, playUci, START_FEN, ucisToSanLine } from '../lib/chess';
 import { Chess } from 'chess.js';
 import { deckCounts, deckDrills } from './model/cards';
 import { addPath, childrenOf, makeMain, removeEdge, updateEdge } from './model/deck';
-import type { Brush, Card, Deck, Edge, Shape } from './model/types';
+import type { BookDeck, Brush, Card, Edge, Shape } from './model/types';
+import { DeckName } from './DeckName';
 import { LineView } from './LineView';
 import { GLYPH_NAMES, GLYPHS, GlyphMark, type CardState } from './marks';
 import { RepTree } from './RepTree';
 import { buildTree, moveNumber } from './tree';
 
 const BRUSHES: Brush[] = ['green', 'red', 'blue', 'yellow'];
-const colorName = (c: Deck['color']) => (c === 'w' ? 'White' : 'Black');
+const colorName = (c: BookDeck['color']) => (c === 'w' ? 'White' : 'Black');
 
 const toDraw = (s: Shape): DrawShape => ({ orig: s.orig as Key, dest: s.dest as Key | undefined, brush: s.brush });
 const fromDraw = (s: DrawShape): Shape | null => {
@@ -30,7 +31,7 @@ function positionAfter(line: string[]) {
   return c;
 }
 
-export function sourceLabel(d: Deck): string {
+export function sourceLabel(d: BookDeck): string {
   const s = d.source;
   if (s.kind === 'lichess') return 'from a Lichess study';
   if (s.kind === 'pgn') return 'from PGN';
@@ -40,7 +41,7 @@ export function sourceLabel(d: Deck): string {
 }
 
 export function DeckView(props: {
-  deck: Deck;
+  deck: BookDeck;
   edges: Edge[];
   cards: Map<string, Card>;
   /** Where the board starts, e.g. a position from the Report. */
@@ -48,7 +49,7 @@ export function DeckView(props: {
   readOnly?: boolean;
   onBack(): void;
   onChange?(edges: Edge[]): void;
-  onUpdate?(patch: Partial<Pick<Deck, 'name' | 'startMove'>>): void;
+  onUpdate?(patch: Partial<Pick<BookDeck, 'name' | 'startMove'>>): void;
   onTrain?(): void;
   onExport(): void;
   onCopy(): void;
@@ -60,8 +61,6 @@ export function DeckView(props: {
 }) {
   const { deck, edges, readOnly } = props;
   const [line, setLine] = useState<string[]>(props.start ?? []);
-  const [name, setName] = useState(deck.name);
-  useEffect(() => setName(deck.name), [deck.name]);
 
   const chess = useMemo(() => positionAfter(line), [line]);
   const fen = chess.fen();
@@ -108,18 +107,7 @@ export function DeckView(props: {
         {readOnly ? (
           <h1>{deck.name}</h1>
         ) : (
-          <>
-          {/* The name is an editable field; the page still needs its heading. */}
-          <h1 className="sr-only">{deck.name}</h1>
-          <input
-            className="deck-name"
-            aria-label="Opening name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            onBlur={() => name.trim() && name.trim() !== deck.name ? props.onUpdate?.({ name: name.trim() }) : setName(deck.name)}
-            onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-          />
-          </>
+          <DeckName name={deck.name} label="Opening name" onRename={(name) => props.onUpdate?.({ name })} />
         )}
         <span className="muted small">
           {colorName(deck.color)} · {own} move{own === 1 ? '' : 's'} of yours · {readOnly ? sourceLabel(deck) : `${counts.total ? Math.round((100 * counts.learned) / counts.total) : 0}% learned`}
@@ -132,7 +120,7 @@ export function DeckView(props: {
             <Board
               fen={fen}
               orientation={deck.color}
-              movable={readOnly ? null : (chess.turn() as Deck['color'])}
+              movable={readOnly ? null : (chess.turn() as BookDeck['color'])}
               lastMove={line[line.length - 1]}
               shapes={arrows}
               drawn={drawn}

@@ -8,14 +8,17 @@ import type { Backup } from './model/backup';
 import { importMessage, importText } from './model/importer';
 import { loadOpenings } from './model/openings';
 import type { Card, Color, LibraryData } from './model/types';
+import { PgnFile } from './PgnFile';
+import { PracticeImport } from './PracticeImport';
 import { restoreFile } from './restoreFile';
 
-export type AddPanel = 'games' | 'study' | 'pgn' | 'board' | 'backup';
+export type AddPanel = 'games' | 'study' | 'pgn' | 'practice' | 'board' | 'backup';
 
 const CHOICES: { id: AddPanel; title: string; text: string }[] = [
   { id: 'games', title: 'Build openings from your games', text: 'From what you play on chess.com or Lichess. No study needed.' },
   { id: 'study', title: 'Import a Lichess study', text: 'Each chapter becomes an opening, with its notes and arrows.' },
   { id: 'pgn', title: 'Paste PGN', text: 'One or more games with variations.' },
+  { id: 'practice', title: 'Import a practice deck', text: 'Positions to drill from a PGN file. Only the last move of each game is asked.' },
   { id: 'board', title: 'Start on the board', text: 'An empty opening you fill by playing moves.' },
   { id: 'backup', title: 'Restore a backup', text: 'A file from "Download backup".' },
 ];
@@ -130,6 +133,13 @@ export function AddDialog(props: {
       {panel === 'pgn' && (
         <div>
           <p className="muted small">Each game becomes an opening; every variation, comment, sign and arrow is kept.</p>
+          <PgnFile
+            onError={(text) => setNotes([text])}
+            onRead={(text) => {
+              setPgn(text);
+              setNotes([]);
+            }}
+          />
           <textarea className="rep-pgn" value={pgn} onChange={(e) => setPgn(e.target.value)} placeholder={'1. e4 e5 2. Nf3 Nc6 3. Bb5 (3. Bc4 Bc5 4. c3) 3... a6 *'} rows={6} aria-label="PGN" />
           <div className="row">
             <label className="rep-check">
@@ -151,6 +161,8 @@ export function AddDialog(props: {
           </div>
         </div>
       )}
+
+      {panel === 'practice' && <PracticeImport lib={props.lib} onImported={props.onImported} onNotes={setNotes} />}
 
       {panel === 'board' && (
         <div>
@@ -176,7 +188,7 @@ export function AddDialog(props: {
             onChange={async (e) => {
               const f = e.target.files?.[0];
               e.target.value = '';
-              const said = f && (await restoreFile(f, props.lib.decks.length, props.onRestore));
+              const said = f && (await restoreFile(f, props.lib.decks, props.onRestore));
               if (said) setNotes([said]);
             }}
           />

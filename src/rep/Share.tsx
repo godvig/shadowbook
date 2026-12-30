@@ -2,16 +2,16 @@
 // the calls are in lichessShare.ts. Connecting to Lichess goes to Lichess and back, so the ticks are kept for it.
 import { useEffect, useState } from 'react';
 import { chapterIds, completeConnect, connect, disconnect, LichessError, listStudies, MAX_CHAPTERS, sendDecks, shareToken, STUDIES_PER_DAY, whoami, whyNotSent, type SendResult, type StudyMeta, type Visibility } from './lichessShare';
-import type { Deck } from './model/types';
+import type { BookDeck } from './model/types';
 import { isLibraryOAuthReturn } from '../live/lichessAuth';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
 export function Share(props: {
-  decks: Deck[];
+  decks: BookDeck[];
   /** Ticked on arrival, e.g. the deck the page was opened from. */
   ticked?: string[];
-  pgnOf(deck: Deck): string;
+  pgnOf(deck: BookDeck): string;
   backLabel: string;
   /** The first step when there is nothing to send. */
   onBuild(): void;

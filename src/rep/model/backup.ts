@@ -1,9 +1,12 @@
 // JSON backups of the Library. Version 2 holds decks, edges, cards, reviews and settings; version 1 backups
 // (one card per position) are migrated on restore.
 import type { Card as FsrsCard } from 'ts-fsrs';
+import { fenKey, playUci } from '../../lib/chess';
+import { Chess } from 'chess.js';
 import { syncCards } from './cards';
+import { fenAfter, practiceDecks } from './deck';
 import { migrateV1, revive, type RepEntry } from './migrateV1';
-import type { Card, LibraryData, Review, Settings } from './types';
+import type { Card, Deck, Edge, LibraryData, Review, Settings } from './types';
 
 export interface Backup extends LibraryData {
   reviews: Review[];
@@ -21,14 +24,28 @@ const reviveCard = (c: Card): Card => {
 
 const texts = (...values: unknown[]) => values.every((v) => typeof v === 'string');
 
+/** An opening has a colour; a practice deck has none. */
+const known = (d: Deck) => (d.kind === undefined ? d.color === 'w' || d.color === 'b' : d.kind === 'practice' && d.color === undefined);
+
+/** Training plays a practice line from its `path`, so the path has to lead to the position. Throws when it does not play. */
+const plays = (e: Edge) => {
+  if (!Array.isArray(e.path) || !['string', 'undefined'].includes(typeof e.label)) return false;
+  const chess = new Chess(fenAfter(e.path));
+  return fenKey(chess.fen()) === e.from && playUci(chess, e.uci).san === e.san;
+};
+
 /**
  * Can it be stored and read back? Restoring empties the Library first, so what the database would refuse, or what would
  * keep the Library from opening, has to be found before that.
  */
-const whole = (b: Backup): boolean =>
-  b.decks.every((d) => texts(d.id, d.name, d.createdAt, d.updatedAt, d.source.kind) && (d.color === 'w' || d.color === 'b')) &&
-  b.edges.every((e) => texts(e.deckId, e.from, e.uci, e.san, e.to, e.toFen)) &&
-  b.cards.every((c) => texts(c.id, c.fen) && !Number.isNaN(c.fsrs.due.getTime()));
+const whole = (b: Backup): boolean => {
+  const practice = new Set(practiceDecks(b.decks).map((d) => d.id));
+  return (
+    b.decks.every((d) => texts(d.id, d.name, d.createdAt, d.updatedAt, d.source.kind) && known(d)) &&
+    b.edges.every((e) => texts(e.deckId, e.from, e.uci, e.san, e.to, e.toFen) && (!practice.has(e.deckId) || plays(e))) &&
+    b.cards.every((c) => texts(c.id, c.fen) && !Number.isNaN(c.fsrs.due.getTime()))
+  );
+};
 
 /** Reads a v2 backup, or a v1 one (migrated). Throws with a readable message on anything else. */
 export function parseBackup(text: string, now = new Date()): Backup {

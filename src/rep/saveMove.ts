@@ -5,11 +5,11 @@ import { fenKey, OPENING_PLIES, playUci, uciOf } from '../lib/chess';
 import { loadTodaySummary, saveTodaySummary } from '../lib/storage';
 import { apply, loadLibrary, type Stored } from './db';
 import { deckDrills, todaySummary, withEdges } from './model/cards';
-import { addEdge, newDeck, ownMoveIndex } from './model/deck';
+import { addEdge, bookDecks, newDeck, ownMoveIndex } from './model/deck';
 import { enumerateLines, ownPositions } from './model/lines';
 import { V1_DECK_NAME } from './model/migrateV1';
 import { DEFAULT_SECONDS_PER_MOVE, utcDay } from './model/today';
-import type { Color, Deck, Edge, LibraryData } from './model/types';
+import type { BookDeck, Color, Deck, Edge, LibraryData } from './model/types';
 
 export interface PlayedGame {
   /** The side you played. */
@@ -23,7 +23,7 @@ export interface PlayedGame {
 
 export type Place =
   /** It can go into `deck`, whose moves then are `edges`. `line` goes from the start position through the move. */
-  | { kind: 'add'; deck: Deck; isNew: boolean; edges: Edge[]; line: string[] }
+  | { kind: 'add'; deck: BookDeck; isNew: boolean; edges: Edge[]; line: string[] }
   | { kind: 'inBook' }
   /** Your book has another move there, in this opening, after `line`. It stays until you change it. */
   | { kind: 'otherMove'; san: string; deckId: string; line: string[] }
@@ -54,7 +54,7 @@ export function placeBetterMove(lib: LibraryData, game: PlayedGame, ply: number,
   const book = ownMoveIndex(lib.decks, lib.edges).ownMoves(game.color, keys[end]);
   if (book.includes(move)) return { kind: 'inBook' };
   if (book.length) {
-    const colorOf = new Map(lib.decks.map((d) => [d.id, d.color]));
+    const colorOf = new Map(bookDecks(lib.decks).map((d) => [d.id, d.color]));
     const [{ deckId, san }] = lib.edges.filter((e) => e.from === keys[end] && e.uci === book[0] && colorOf.get(e.deckId) === game.color).sort((a, b) => a.rank - b.rank);
     return { kind: 'otherMove', san, deckId, line: wayIn(lib.edges.filter((e) => e.deckId === deckId)) };
   }
@@ -71,21 +71,21 @@ export function placeBetterMove(lib: LibraryData, game: PlayedGame, ply: number,
 
 /** The name for a new opening: "Sparring vs X", or "Sparring vs X (2)" when your other one for X starts differently. */
 function freeName(lib: LibraryData, { name, color }: PlayedGame): string {
-  const taken = new Set(lib.decks.filter((d) => d.color === color).map((d) => d.name));
+  const taken = new Set(bookDecks(lib.decks).filter((d) => d.color === color).map((d) => d.name));
   let out = name;
   for (let n = 2; taken.has(out); n++) out = `${name} (${n})`;
   return out;
 }
 
 /** The opening of yours that the game followed the longest, and how far: the index of the last position it has. */
-function openingFor(lib: LibraryData, game: PlayedGame, keys: string[]): { deck: Deck; at: number } | null {
+function openingFor(lib: LibraryData, game: PlayedGame, keys: string[]): { deck: BookDeck; at: number } | null {
   const lastUsed = (d: Deck) => d.lastTrainedAt ?? d.updatedAt;
   // The other side's first move is what tells your openings apart: a Sicilian does not belong in your Italian because
   // both start with 1.e4. A repertoire for one player, or one that never got a name of its own, takes them all.
   const firstReply = game.color === 'w' ? 2 : 1;
   const takesAll = (d: Deck) => d.name === game.name || d.name === V1_DECK_NAME[game.color];
-  let best: { deck: Deck; at: number } | null = null;
-  for (const deck of lib.decks) {
+  let best: { deck: BookDeck; at: number } | null = null;
+  for (const deck of bookDecks(lib.decks)) {
     if (deck.color !== game.color) continue;
     const edges = lib.edges.filter((e) => e.deckId === deck.id);
     const has = new Set(edges.flatMap((e) => [e.from, e.to]));

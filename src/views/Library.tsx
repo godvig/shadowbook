@@ -6,17 +6,19 @@ import { AddDialog, type AddPanel } from '../rep/AddDialog';
 import * as db from '../rep/db';
 import { DeckView } from '../rep/DeckView';
 import { backupJson, type Backup } from '../rep/model/backup';
-import { cardId, deckCounts, deckDrills, drillQueue, gradeCard, isNew, resetDeck, syncCards, todaySummary, withEdges, type Drill } from '../rep/model/cards';
-import { addPath, makeMain, newDeck, ownMoveIndex, removeEdge, signatureFen } from '../rep/model/deck';
+import { cardId, deckCounts, deckDrills, drillQueue, gradeCard, isNew, resetDeck, syncCards, todaySummary, trainAllOrder, withEdges, type Drill } from '../rep/model/cards';
+import { addPath, bookDecks, isBook, makeMain, newDeck, ownMoveIndex, practiceDecks, removeEdge, signatureFen } from '../rep/model/deck';
 import { commitBuild, type GamesSite } from '../rep/model/fromGames';
 import type { Habit } from '../rep/model/insights';
 import { Insights } from '../rep/Insights';
 import { V1_DECK_NAME } from '../rep/model/migrateV1';
-import { serializeDeck } from '../rep/model/pgn';
+import { serializeDeck, serializePractice } from '../rep/model/pgn';
+import { practiceLines, removeLine } from '../rep/model/practice';
 import { linesFor, positionsFor, type Effect } from '../rep/model/session';
-import type { Deck, Edge, LibraryData, Settings } from '../rep/model/types';
+import type { BookDeck, Deck, Edge, LibraryData, Settings } from '../rep/model/types';
 import { meet, prepQueue } from '../rep/meet';
 import { MeetPanel } from '../rep/MeetPanel';
+import { PracticeView } from '../rep/PracticeView';
 import { isLibraryHash, parseRoute, routeHash, type LibraryRoute } from '../rep/route';
 import { Progress } from '../rep/Progress';
 import { SettingsPage } from '../rep/SettingsPage';
@@ -58,9 +60,9 @@ export interface LibraryStart {
 }
 
 /** "Add a move" from Report: the deck of that colour that has the position, else the one trained last. */
-function deckFor(decks: Deck[], edges: Edge[], color: Color, line: string[]): Deck | undefined {
+function deckFor(decks: Deck[], edges: Edge[], color: Color, line: string[]): BookDeck | undefined {
   const key = fenKey(positionAfter(line).fen);
-  const mine = decks.filter((d) => d.color === color);
+  const mine = bookDecks(decks).filter((d) => d.color === color);
   const has = mine.find((d) => edges.some((e) => e.deckId === d.id && (e.to === key || e.from === key)));
   const recent = (d: Deck) => d.lastTrainedAt ?? d.updatedAt;
   return has ?? [...mine].sort((a, b) => recent(b).localeCompare(recent(a)))[0];
@@ -143,7 +145,7 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
         db.apply({ cards: [r.card], reviews: [r.review], decks: decks.filter((x) => x.id === ef.deckId), newToday: wasNew ? { day: today(), n: newToday } : undefined }).catch(() => setError('Could not save to this browser.'));
       } else {
         const deck = base.decks.find((d) => d.id === ef.deckId);
-        if (!deck) continue;
+        if (!deck || !isBook(deck)) continue;
         let edges = addPath(base.edges.filter((e) => e.deckId === deck.id), deck, ef.path);
         if (ef.type === 'makeMain') edges = makeMain(edges, ef.from, ef.uci);
         const r = withEdges(base, deck, edges);
@@ -164,7 +166,7 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
     db.saveSettings(settings).catch(() => setError('Could not save to this browser.'));
   };
 
-  const updateDeck = (base: db.Stored, deck: Deck, patch: Partial<Deck>) => {
+  const updateDeck = (base: db.Stored, deck: Deck, patch: Partial<Pick<Deck, 'name' | 'startMove'>>) => {
     const d = { ...deck, ...patch, updatedAt: new Date().toISOString() };
     save({ ...base, decks: base.decks.map((x) => (x.id === d.id ? d : x)) }, { decks: [d] });
   };
@@ -274,7 +276,7 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
     return prepQueue(meet(own, opponent.book, prepColor, opponent.bookPlies)).flatMap((m): Drill[] => {
       const id = cardId(prepColor, m.key, m.moves[0]);
       const card = cards.get(id);
-      const home = lib.edges.find((e) => e.from === m.key && e.uci === m.moves[0] && e.mine && e.rank === 0 && lib.decks.some((d) => d.id === e.deckId && d.color === prepColor));
+      const home = lib.edges.find((e) => e.from === m.key && e.uci === m.moves[0] && e.mine && e.rank === 0 && bookDecks(lib.decks).some((d) => d.id === e.deckId && d.color === prepColor));
       return card && home ? [{ card, deckId: home.deckId, key: m.key, move: Math.floor(m.line.length / 2) + 1, path: m.line, moves: m.moves }] : [];
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -305,9 +307,10 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
   /** The training screen for one deck, in the mode last used. */
   const trainDeck = (d0: Deck, after?: { label: string; next(): void }) => {
     const d = { ...d0, startMove: startFor[d0.id] ?? d0.startMove };
-    const mode = lib.settings.mode;
+    // A practice deck has no lines to play through, whatever mode was used last.
+    const mode = isBook(d) ? lib.settings.mode : 'positions';
     const cardMap = Object.fromEntries(lib.cards.map((c) => [c.id, c]));
-    const items = mode === 'lines' ? linesFor(d, edgesBy.get(d.id) ?? [], cardMap, now) : positionsFor(drillQueue(drillsOf(d), now, newLeft, d.startMove), () => d.color, edgesRecord());
+    const items = isBook(d) && mode === 'lines' ? linesFor(d, edgesBy.get(d.id) ?? [], cardMap, now) : positionsFor(drillQueue(drillsOf(d), now, newLeft, d.startMove), edgesRecord());
     return (
       <Train
         key={`${d.id}|${mode}|${d.startMove}`}
@@ -342,10 +345,12 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
   };
 
   const onImported = (next: LibraryData, change: db.Change) => save({ ...lib, ...next }, change);
+  const pgnOf = (d: Deck, edges: Edge[]) => (isBook(d) ? serializeDeck(d, edges) : serializePractice(practiceLines(edges)));
   const exportDeck = (d: Deck, edges: Edge[]) =>
-    download(`${d.name.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'deck'}.pgn`, serializeDeck(d, edges), 'application/x-chess-pgn');
+    // Importing a practice deck suggests the file's name, so the deck keeps its own there.
+    download(`${(isBook(d) ? d.name.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') : d.name.replace(/[\\/:*?"<>|]+/g, ' ').trim()) || 'deck'}.pgn`, pgnOf(d, edges), 'application/x-chess-pgn');
   const copyDeck = (d: Deck, edges: Edge[]) =>
-    navigator.clipboard.writeText(serializeDeck(d, edges)).then(
+    navigator.clipboard.writeText(pgnOf(d, edges)).then(
       () => setNotice(`Copied ${d.name} as PGN.`),
       () => setNotice('This browser did not allow copying. Use Export PGN instead.'),
     );
@@ -366,7 +371,7 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
   };
   /** The drill for a card in the first deck that has it, for "Train this position". */
   const drillFor = (id: string): Drill | undefined => {
-    for (const d of lib.decks) {
+    for (const d of [...bookDecks(lib.decks), ...practiceDecks(lib.decks)]) {
       const found = drillsOf(d).find((x) => x.card.id === id);
       if (found) return found;
     }
@@ -388,7 +393,7 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
   };
   /** The deck of that colour with your main move in this position, and the card's drill there. */
   const drillAt = (color: Color, key: string): Drill | undefined => {
-    for (const d of lib.decks.filter((x) => x.color === color)) {
+    for (const d of bookDecks(lib.decks).filter((x) => x.color === color)) {
       const found = drillsOf(d).find((x) => x.key === key);
       if (found) return found;
     }
@@ -400,7 +405,7 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
   const fixHabit = (h: Habit, better: string) => {
     const ply = h.path.length;
     const san = (u: string) => `${Math.floor(ply / 2) + 1}${ply % 2 ? '…' : '.'}${playUci(new Chess(positionAfter(h.path).fen), u).san}`;
-    const playing = lib.decks.filter((d) => d.color === h.color && lib.edges.some((e) => e.deckId === d.id && e.from === h.key && e.uci === h.uci && e.mine));
+    const playing = bookDecks(lib.decks).filter((d) => d.color === h.color && lib.edges.some((e) => e.deckId === d.id && e.from === h.key && e.uci === h.uci && e.mine));
     const targets = playing.length ? playing : [deckFor(lib.decks, lib.edges, h.color, h.path) ?? createDeck(lib, h.color)];
     const plans = targets.map((d) => {
       const edges = lib.edges.filter((e) => e.deckId === d.id);
@@ -428,7 +433,37 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
   const starterCopy = (id: string) => lib.decks.find((d) => d.source.kind === 'starter' && d.source.starterId === id);
 
   let page: ReactNode;
-  if (route.page === 'deck' && deck) {
+  if (route.page === 'deck' && deck?.kind === 'practice') {
+    const edges = edgesBy.get(deck.id) ?? [];
+    const { review, learn, due } = deckCounts(drillsOf(deck), now, newLeft);
+    page = (
+      <PracticeView
+        deck={deck}
+        edges={edges}
+        review={review}
+        learn={learn}
+        due={due > 0}
+        onBack={toShelf}
+        onRename={(name) => updateDeck(lib, deck, { name })}
+        onTrain={() => go({ page: 'train', id: deck.id })}
+        onExport={() => exportDeck(deck, edges)}
+        onCopy={() => copyDeck(deck, edges)}
+        onRemove={(line) => {
+          if (!window.confirm(`Remove ${line.label ? `“${line.label}”` : 'this line'} from ${deck.name}? Your progress on its move is lost.`)) return;
+          editDeck(lib, deck, removeLine(edges, line));
+        }}
+        onReset={() => {
+          const said = resetProgress(deck);
+          if (said) setNotice(said);
+        }}
+        onDelete={() => {
+          if (!window.confirm(`Delete ${deck.name}? Your progress on its ${edges.length} line${edges.length === 1 ? '' : 's'} will be lost. Download a backup first if you might want it back.`)) return;
+          deleteDeck(lib, deck);
+          toShelf();
+        }}
+      />
+    );
+  } else if (route.page === 'deck' && deck && isBook(deck)) {
     const edges = edgesBy.get(deck.id) ?? [];
     page = (
       <DeckView
@@ -474,8 +509,8 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
   } else if (route.page === 'train' && deck) {
     page = trainDeck(deck);
   } else if (route.page === 'train' && route.id === ALL) {
-    // "Train all": the decks one after another, most due first.
-    const order = allOrder ?? { ids: [...lib.decks].filter((d) => dueOf(d) > 0).sort((a, b) => dueOf(b) - dueOf(a)).map((d) => d.id), at: 0 };
+    // "Train all": the decks one after another.
+    const order = allOrder ?? { ids: trainAllOrder(lib.decks, dueOf).map((d) => d.id), at: 0 };
     if (!allOrder) queueMicrotask(() => setAllOrder(order));
     const current = lib.decks.find((d) => d.id === order.ids[order.at]);
     const nextDeck = lib.decks.find((d) => d.id === order.ids[order.at + 1]);
@@ -493,7 +528,7 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
   } else if (route.page === 'insights') {
     page = (
       <Insights
-        decks={lib.decks}
+        decks={bookDecks(lib.decks)}
         edges={lib.edges}
         initial={lastPlayer()}
         engine={lib.settings.engine}
@@ -537,7 +572,7 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
   } else if (route.page === 'share') {
     page = (
       <Share
-        decks={lib.decks.filter((d) => (edgesBy.get(d.id) ?? []).length)}
+        decks={bookDecks(lib.decks).filter((d) => (edgesBy.get(d.id) ?? []).length)}
         ticked={route.id ? [route.id] : undefined}
         pgnOf={(d) => serializeDeck(d, edgesBy.get(d.id) ?? [], { studyTags: false })}
         backLabel={route.id ? (lib.decks.find((d) => d.id === route.id)?.name ?? 'Your library') : 'Your library'}
@@ -552,7 +587,7 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
         mode="positions"
         fixed
         title={single.title}
-        items={positionsFor(single.drills, (id) => lib.decks.find((d) => d.id === id)?.color ?? 'w', edgesRecord())}
+        items={positionsFor(single.drills, edgesRecord())}
         edges={edgesRecord()}
         cards={lib.cards}
         newLeft={newLeft}
@@ -601,7 +636,7 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
         color={color}
         line={line}
         name={name}
-        decks={lib.decks.filter((d) => d.color === color)}
+        decks={bookDecks(lib.decks).filter((d) => d.color === color)}
         onPick={(d) => {
           editDeck(lib, d, addPath(edgesBy.get(d.id) ?? [], d, line));
           go({ page: 'deck', id: d.id }, line);
@@ -622,7 +657,7 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
         mode="positions"
         fixed
         title={`Positions ${opponent.username} steers into`}
-        items={positionsFor(prepDrills, (id) => lib.decks.find((d) => d.id === id)?.color ?? prepColor, edgesRecord())}
+        items={positionsFor(prepDrills, edgesRecord())}
         edges={edgesRecord()}
         cards={lib.cards}
         newLeft={newLeft}
@@ -636,11 +671,12 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
       />
     );
   } else {
-    const infos: DeckInfo[] = lib.decks.map((d) => ({ deck: d, ...deckCounts(drillsOf(d), now, newLeft, d.startMove), signature: signatureFen(edgesBy.get(d.id) ?? []) }));
+    const infos: DeckInfo[] = bookDecks(lib.decks).map((d) => ({ deck: d, ...deckCounts(drillsOf(d), now, newLeft, d.startMove), signature: signatureFen(edgesBy.get(d.id) ?? []) }));
     page = (
       <>
         <Shelf
           decks={infos}
+          practice={practiceDecks(lib.decks).map((d) => ({ deck: d, lines: (edgesBy.get(d.id) ?? []).length, ...deckCounts(drillsOf(d), now, newLeft) }))}
           moves={lib.cards.length}
           today={todayOf(summary!, now)}
           remindBackup={!!reviewTimes && shouldRemind(reviewTimes, backupState, now)}
@@ -713,7 +749,7 @@ export function Library({ opponent, start }: { opponent?: Opponent | null; start
 const ALL = 'all';
 
 /** "Add to my repertoire" from a match game: into one of your decks of that colour, or a new deck. */
-function AddLine({ color, line, name, decks, onPick, onNew, onCancel }: { color: Color; line: string[]; name: string; decks: Deck[]; onPick(d: Deck): void; onNew(name: string): void; onCancel(): void }) {
+function AddLine({ color, line, name, decks, onPick, onNew, onCancel }: { color: Color; line: string[]; name: string; decks: BookDeck[]; onPick(d: BookDeck): void; onNew(name: string): void; onCancel(): void }) {
   const [deckName, setDeckName] = useState(name);
   const sans = useMemo(() => {
     const c = new Chess(START_FEN);

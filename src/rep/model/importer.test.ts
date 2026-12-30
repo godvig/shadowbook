@@ -90,7 +90,7 @@ describe('importing a study', () => {
 
   it('an exported deck pasted back in keeps updating from its study', () => {
     const first = importText(empty, chapter(multi, 0), study());
-    const deck = first.lib.decks[0];
+    const deck = first.decks[0].deck;
     const pgn = serializeDeck(deck, first.lib.edges);
     const pasted = importText(empty, pgn, { color: 'b', source: (g) => pgnSource(g.tags), openings: {}, now });
     expect(pasted.lib.decks[0]).toMatchObject({ name: 'Italian ideas', color: 'w', source: deck.source });
