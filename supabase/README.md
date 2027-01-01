@@ -12,6 +12,7 @@ The games come from a file, `public/match/wcc2026.json`, written from the `games
 | `migrations/20261114030000_privacy_reports_match_winner.sql` | Reports, the picks for the match winner, `match_info` with the winner, and the 3 points for it on the leaderboard. |
 | `migrations/20261114040000_retention.sql` | A daily job that removes accounts not used for three months, from 31 March 2027. |
 | `migrations/20261227000000_cron_log_cleanup.sql` | Removes the `match-sync` job, and adds a daily job that keeps seven days of pg_cron's run log. |
+| `migrations/20270101000000_tighten_privileges.sql` | Takes `TRUNCATE`, `REFERENCES`, `TRIGGER` and `MAINTAIN` on the tables and views back from `anon` and `authenticated`, and gives `game_winner` a fixed `search_path`. |
 | `functions/match-api` | Verifies the caller's Lichess token, then votes, posts, exports or deletes your data, or (for admins) moderates and sets the winner. Once `match_info` has a winner it takes no more votes, messages or reactions. It can also sync the games from a Lichess broadcast. `broadcast.ts` holds the pure logic, tested in `src/live/broadcast.test.ts` and `src/live/matchApi.test.ts`. |
 
 Clients never get write access: the publishable key can only read what the policies allow.
@@ -31,6 +32,13 @@ With the CLI instead: `supabase db push` and `supabase functions deploy match-ap
 
 Run `npm run function:bundle`, replace everything in the dashboard's `match-api` editor with `supabase/dist/match-api.ts`, and deploy.
 Download the old code first: the editor keeps no earlier versions. Check afterwards that "Verify JWT" is still off.
+
+## Deployed functions
+
+`match-api` is the only Edge Function that should exist in the project. Delete every other one: each function has full access to the database, and one that is left behind keeps running its old code.
+That was the case with `rapid-api`, an early copy of `match-api` that was never in this repository: it could still write to the chat after `match-api` had closed it, until it was deleted by hand.
+
+To check, for example after a deploy, open **Edge Functions** in the dashboard or run `supabase functions list`. Only `match-api` should be listed.
 
 ## After the match
 
