@@ -85,7 +85,8 @@ describe('match pages', () => {
     const html = renderRedirect();
     expect(html).toContain(`<link rel="canonical" href="${SITE}${MATCH_PAGES.en.path}" />`);
     expect(html).toContain(`<meta http-equiv="refresh" content="0; url=${MATCH_PAGES.en.path}" />`);
-    expect(html).toContain('<meta name="robots" content="noindex" />');
+    // Google reads the redirect as a permanent move; a noindex beside it would say something else.
+    expect(html).not.toContain('noindex');
     expect(html).toContain(`<a href="${MATCH_PAGES.en.path}">`);
     expect(html).not.toContain('<script');
   });

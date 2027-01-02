@@ -19,7 +19,7 @@ const FAMOUS = [
 
 const HERO_FEN = 'rnbqkbnr/pp3ppp/4p3/2pp4/4PP2/2N5/PPPP2PP/R1BQKBNR w KQkq - 0 4';
 
-export function Home({ onScouted, onLibrary }: { onScouted: (o: Opponent) => void; onLibrary: (start: LibraryStart) => void }) {
+export function Home({ onScouted, onLibrary }: { onScouted: (o: Opponent) => void; onLibrary: (start?: LibraryStart) => void }) {
   const [site, setSite] = useState<'chess.com' | 'lichess'>('chess.com');
   const [username, setUsername] = useState('');
   const [busy, setBusy] = useState(false);
@@ -69,12 +69,9 @@ export function Home({ onScouted, onLibrary }: { onScouted: (o: Opponent) => voi
       {waiting && <TodayBox today={waiting} onStart={() => onLibrary({ trainAll: true })} />}
       <section className="hero">
         <div>
-          <p className="eyebrow">Opening sparring</p>
+          <p className="eyebrow">Chess opening practice</p>
           <h1>Play the person, not the engine.</h1>
-          <p className="lead">
-            Enter a username. Shadowbook reads their public games and builds a bot that opens exactly like they do – then plays on like a human of
-            their rating. Perfect for preparing your next club game, or for finding out what <em>you</em> really play.
-          </p>
+          <p className="lead">Spar against a bot that opens like your next opponent. Then drill the moves you keep getting wrong.</p>
           <form
             className="card mt-5"
             onSubmit={(e) => {
@@ -87,6 +84,7 @@ export function Home({ onScouted, onLibrary }: { onScouted: (o: Opponent) => voi
               run(site, username);
             }}
           >
+            <h2>Who do you want to play?</h2>
             <div className="row" style={{ alignItems: 'flex-start' }}>
               <div className="field">
                 <label htmlFor="site">Site</label>
@@ -96,7 +94,7 @@ export function Home({ onScouted, onLibrary }: { onScouted: (o: Opponent) => voi
                 </select>
               </div>
               <div className="field" style={{ flex: 1, minWidth: 200 }}>
-                <label htmlFor="user">Username</label>
+                <label htmlFor="user">Their username</label>
                 <input
                   ref={userField}
                   id="user"
@@ -149,6 +147,7 @@ export function Home({ onScouted, onLibrary }: { onScouted: (o: Opponent) => voi
               Have a PGN export instead? <PgnUpload className="text-link" wanted={username} onOpened={onScouted} onError={setError} />
             </p>
           </form>
+          <p className="small muted m-0 mt-3">Free. No account. Their public games are read in your browser and stay there.</p>
           {you && (
             <div className="row small mt-3">
               <button className="btn small" disabled={busy} onClick={() => run(you.site === 'chesscom' ? 'chess.com' : 'lichess', you.username)}>
@@ -170,21 +169,38 @@ export function Home({ onScouted, onLibrary }: { onScouted: (o: Opponent) => voi
         </div>
         <div aria-hidden="true" style={{ maxWidth: 440, width: '100%', justifySelf: 'center' }}>
           <Board fen={HERO_FEN} orientation="w" movable={null} lastMove="d7d5" />
+          <p className="small muted m-0 mt-3">The bot opens the way its player does.</p>
         </div>
       </section>
 
-      <section className="grid2">
-        <div className="card">
-          <h2 className="h3">1 · Scout</h2>
-          <p className="muted">See what they play as White and Black, their favourite lines and how they score in them.</p>
+      <section className="card row">
+        <div className="line-text">
+          <p className="eyebrow text-blue">Your Library</p>
+          <h2>Train the moves you keep getting wrong</h2>
+          <p className="muted m-0">Build openings from your own games, or drill your mistakes in a practice deck. Stored in this browser.</p>
         </div>
-        <div className="card">
-          <h2 className="h3">2 · Spar</h2>
-          <p className="muted">The bot plays their moves, as often as they play them. When their games run out, it plays like a human of their rating.</p>
-        </div>
-        <div className="card">
-          <h2 className="h3">3 · Learn</h2>
-          <p className="muted">See where their preparation ended, where yours did, and the moves that cost you the most.</p>
+        <button className="btn" onClick={() => onLibrary()}>
+          Open Library
+        </button>
+      </section>
+
+      <section className="mt-5">
+        <h2>How sparring works</h2>
+        <div className="grid2">
+          <div className="card">
+            <h3>1 · Scout</h3>
+            <p className="muted">See what they play as White and Black, their favourite lines and how they score in them.</p>
+          </div>
+          <div className="card">
+            <h3>2 · Spar</h3>
+            <p className="muted">The bot plays their moves, as often as they play them. When their games run out, it plays like a human of their rating.</p>
+          </div>
+          <div className="card">
+            <h3>3 · Review</h3>
+            <p className="muted">
+              See where their preparation ended and where yours did. When a move in the opening cost you, save the better one to your Library with one click.
+            </p>
+          </div>
         </div>
       </section>
     </>
