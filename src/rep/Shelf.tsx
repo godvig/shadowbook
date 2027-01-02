@@ -48,7 +48,7 @@ export function Shelf(props: {
   onOpen(id: string): void;
   onTrain(id: string): void;
   onTrainAll(): void;
-  onAdd(panel?: 'games'): void;
+  onAdd(panel?: 'games' | 'practice'): void;
   onAddStarter(id: string): void;
   onPreviewStarter(id: string): void;
   onBackup(): void;
@@ -110,6 +110,13 @@ export function Shelf(props: {
         <div className="card shelf-welcome">
           <h2>Start your library</h2>
           <p>Your library holds the openings you play and brings each of your moves back just before you would forget it.</p>
+          <p>
+            Made a mistake you keep repeating?{' '}
+            <button className="text-link" onClick={() => props.onAdd('practice')}>
+              Import a practice deck
+            </button>{' '}
+            and drill just that move.
+          </p>
           <div className="row">
             <button className="btn primary" onClick={() => props.onAdd('games')}>
               Build openings from my games

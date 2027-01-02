@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 export const SITE = 'https://shadowbook.godvig.com';
 const REPO = 'https://github.com/godvig/shadowbook';
 /** Date of the last change to the page texts, for the sitemap. */
-const LASTMOD = '2026-12-30';
+const LASTMOD = '2027-01-02';
 
 const { games: GAMES } = JSON.parse(readFileSync(new URL('../public/match/wcc2026.json', import.meta.url), 'utf8'));
 const NAMES = { gukesh: 'Gukesh', sindarov: 'Sindarov' };
@@ -247,7 +247,6 @@ export function renderRedirect() {
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>This page has moved | Shadowbook</title>
-    <meta name="robots" content="noindex" />
     <link rel="canonical" href="${url(X_DEFAULT)}" />
     <meta http-equiv="refresh" content="0; url=${X_DEFAULT.path}" />
     <meta name="theme-color" content="#121418" />

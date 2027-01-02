@@ -127,7 +127,7 @@ export default function App() {
     meet(o);
     setView({ name: 'report', who: whoIs(o), player: o.username });
   });
-  const openLibrary = whileHere((start: LibraryStart) => setView({ name: 'library', start, key: Date.now() }));
+  const openLibrary = whileHere((start?: LibraryStart) => setView({ name: 'library', start, key: Date.now() }));
 
   useEffect(() => {
     // The address of a game that is gone shows the report, and then says so.
@@ -145,7 +145,8 @@ export default function App() {
     document.body.dataset.view = view.name;
     // A translated match page declares its own language; every other view is in English.
     document.documentElement.lang = view.name === 'match' ? (matchLang(location.pathname) ?? 'en') : 'en';
-    // The title is sent when the view is counted, so it never names the player.
+    // The title is sent when the view is counted, so it never names the player. Google reads the start page once the app has
+    // started, so the last one is the <title> of index.html.
     document.title =
       view.name === 'match'
         ? MATCH_PAGES[matchLang(location.pathname) ?? 'en'].title
@@ -153,7 +154,7 @@ export default function App() {
           ? 'Library – Shadowbook'
           : view.name === 'privacy'
           ? 'Privacy | Shadowbook'
-          : 'Shadowbook – spar against the openings of a real player';
+          : 'Chess opponent prep: spar their openings | Shadowbook';
     // Count the view anonymously (lib/counter.ts). Match pages keep their own address; the other views are named.
     // Coming back from the Lichess login is not a visit from lichess.org, so that referrer is left out.
     countView(countedPath(view.name, location.pathname), { referrer: !backFromLogin });

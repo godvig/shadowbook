@@ -67,6 +67,21 @@ const download =
     await page.getByRole('button', { name: 'Download my data' }).click();
   };
 const openMatch = (page) => page.getByRole('button', { name: 'Match', exact: true }).click();
+/** What a new visitor reads first: that this is about chess. The title is still the one in index.html once the app has started. */
+const saysChess = async (page) => {
+  await page.getByText('Chess opening practice', { exact: true }).waitFor({ timeout: 5000 });
+  const html = await (await page.request.get(page.url())).text();
+  const title = await page.title();
+  if (!html.includes(`<title>${title}</title>`)) throw new Error(`the app changes the title to "${title}"`);
+};
+/** The strip under the top of the start page leads where the tab does. */
+const openLibrary = (page) => page.getByRole('button', { name: 'Open Library' }).click();
+/** An empty Library says what a practice deck is for, and the words in the middle of it open the import. */
+const offersPractice = async (page) => {
+  await page.getByText('Made a mistake you keep repeating? Import a practice deck and drill just that move.', { exact: true }).waitFor({ timeout: 5000 });
+  await page.getByRole('button', { name: 'Import a practice deck' }).click();
+  await page.getByRole('dialog').getByRole('heading', { name: 'Import a practice deck' }).waitFor({ timeout: 5000 });
+};
 /** Waits until the pieces on the board stand as in `fen`, of which this is the first field. */
 const position = (page, fen) =>
   page.waitForFunction((want) => {
@@ -235,12 +250,15 @@ const cases = [
   ...RETIRED.map(({ path }) => ({ name: `${path} leads to ${HUB}`, address: path, act: sentOn(path), shows: 'Match board' })),
   { name: 'A player without games as Black', address: '/', act: onlyWhite, shows: 'They have no games as Black here, so the bot played like a 1500 from the first move.' },
   { name: 'A ready-made opponent when their file is missing at first', address: '/', act: famousAgain, gone: /\/presets\/sindarov\.json$/, times: 1, shows: 'Favourite lines' },
+  { name: 'The start page on a 320 px wide screen', address: '/', width: 320, act: saysChess, shows: 'Who do you want to play?' },
+  { name: 'A practice deck offered by an empty Library', address: '/#library', act: offersPractice, shows: 'Name of the deck' },
   // A view you go to starts at its top. The hub has no heading of its own when it is not opened by its address.
   { name: 'Report from the end of the start page', address: '/', act: demoFromBelow, shows: 'Favourite lines', atTop: true },
   { name: 'A game after a reload, and after Back and Forward', address: '/#play/demo', act: playAndReload, shows: 'Your move' },
   { name: 'A report after "Another player" and Forward', address: '/', act: anotherPlayer, shows: 'Favourite lines' },
   { name: 'The Library when a bot asked for before it comes late', address: HUB, act: goOnMeanwhile, shows: 'Your library' },
   { name: 'A practice deck from a file, trained from both sides', address: '/#library', act: practise, shows: 'Your move.' },
+  { name: 'The Library from the start page', address: '/', act: openLibrary, shows: 'Your library', atTop: true },
   { name: 'Match by its tab', address: '/', data, act: openMatch, shows: 'Match board', atTop: true },
   // The name shows on every tab, but only the match hub asks the match server about it.
   ...['/', '/#library'].map((address) => ({ name: `${address} when logged in`, address, setup: loggedIn, shows: 'RookRita', never: /supabase\.co/ })),
@@ -265,8 +283,8 @@ const browser = await chromium.launch({
 });
 
 /** Opens one case in a browser profile of its own and returns what is wrong with the page. */
-async function problemsWith({ address, shows, setup, data, act, gone, times, never, atTop }) {
-  const context = await browser.newContext({ viewport: { width: 375, height: 740 }, serviceWorkers: 'block' });
+async function problemsWith({ address, shows, setup, data, act, gone, times, never, atTop, width = 375 }) {
+  const context = await browser.newContext({ viewport: { width, height: 740 }, serviceWorkers: 'block' });
   const page = await context.newPage();
   const problems = [];
   page.on('pageerror', (e) => problems.push(`uncaught exception: ${e.message}`));
